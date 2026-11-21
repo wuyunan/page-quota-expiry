@@ -1,0 +1,242 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { buildExpiryReport } from "../lib/report.mjs"
+
+const NOW = Date.parse("2026-11-19T12:00:00Z")
+const day = (n, h = 0) => new Date(NOW + n * 86400000 + h * 3600000).toISOString()
+
+const rec = (provider, user, windows) => ({ provider, user, windows })
+
+test("soonest expiry per account, sorted ascending, no-expiry at the end", () => {
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("late", "b@example.com", [
+        { name: "积分余额", runsOutAt: day(10), runsOut: 5000, remaining: 80, unit: "积分" },
+      ]),
+      rec("soon", "a@example.com", [
+        { name: "积分余额", runsOutAt: day(2), runsOut: 10000, remaining: 100, unit: "积分" },
+      ]),
+      rec("none", "c@example.com", [
+        { name: "Total credits", remaining: 40 },
+      ]),
+    ],
+    now: NOW,
+  })
+  const order = report.accounts.map((a) => a.provider)
+  assert.deepEqual(order, ["soon", "late", "none"])
+  assert.equal(report.accounts[0].soonest.window, "积分余额")
+  assert.equal(report.accounts[0].soonest.runsOut, 10000)
+  assert.equal(report.summary.nearest.provider, "soon")
+  assert.equal(report.summary.accountsWithoutExpiry, 1)
+})
+
+test("earliest of several packs wins; others stay in the detail", () => {
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("workbuddy", "w@x.com", [
+        { name: "签到积分", runsOutAt: day(1), runsOut: 300, remaining: 100 },
+        { name: "月度积分", runsOutAt: day(6), runsOut: 8000, remaining: 50 },
+        { name: "赠送积分", runsOutAt: day(3), runsOut: 1000, remaining: 90 },
+      ]),
+    ],
+    now: NOW,
+  })
+  const acc = report.accounts[0]
+  assert.equal(acc.soonest.window, "签到积分")
+  assert.equal(acc.expiryCount, 3)
+  assert.ok(acc.windows.length === 3)
+})
+
+test("overdue packs are excluded from the countdown but flagged", () => {
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("trae", "t@x.com", [
+        { name: "旧积分", runsOutAt: day(-1), runsOut: 200, remaining: 10 },
+        { name: "新积分", runsOutAt: day(4), runsOut: 900, remaining: 70 },
+      ]),
+    ],
+    now: NOW,
+  })
+  const acc = report.accounts[0]
+  assert.equal(acc.soonest.window, "新积分")
+  assert.equal(acc.overdueCount, 1)
+  assert.equal(acc.windows.find((w) => w.name === "旧积分").overdue, true)
+})
+
+test("same-name windows across records are deduped", () => {
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("trae", "d@x.com", [
+        { name: "积分余额", runsOutAt: day(2), runsOut: 100, remaining: 90 },
+      ]),
+      rec("trae", "d@x.com", [
+        { name: "积分余额", runsOutAt: day(2), runsOut: 100, remaining: 90 },
+        { name: "每日签到", remaining: 100 },
+      ]),
+    ],
+    now: NOW,
+  })
+  const acc = report.accounts[0]
+  assert.equal(acc.windows.length, 2)
+  assert.equal(acc.expiryCount, 1)
+})
+
+test("horizon summary counts accounts, packs and the loss sum", () => {
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("a", "a@x.com", [{ name: "p1", runsOutAt: day(2), runsOut: 10000, remaining: 100 }]),
+      rec("b", "b@x.com", [
+        { name: "p1", runsOutAt: day(5), runsOut: 9000, remaining: 60 },
+        { name: "p2", runsOutAt: day(20), runsOut: 5000, remaining: 100 },
+      ]),
+    ],
+    now: NOW,
+  })
+  assert.equal(report.summary.accountsInHorizon, 2)
+  assert.equal(report.summary.windowsInHorizon, 2)
+  assert.equal(report.summary.runsOutInHorizon, 19000)
+})
+
+test("remaining falls back to 100 - used when the gateway omits it", () => {
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("x", "x@x.com", [{ name: "credits", used: 40, runsOutAt: day(1), runsOut: 10 }]),
+    ],
+    now: NOW,
+  })
+  assert.equal(report.accounts[0].soonest.remaining, 60)
+  assert.equal(report.accounts[0].soonest.expiresIn > 0, true)
+})
+
+test("total per account: aggregate window preferred, then balance, then the only limited window", () => {
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("workbuddy", "h@x.com", [
+        { name: "Credits", limit: 500, amount: 0, remaining: 100 },
+        { name: "Extra credits", limit: 5220, amount: 698.06, remaining: 86.6 },
+        { name: "Total credits", limit: 5720, amount: 698.06, remaining: 87.8 },
+      ]),
+      rec("autoclaw-cn", "a@x.com", [
+        { name: "每日签到", remaining: 100 },
+        { name: "积分余额", remaining: 100, balance: 25767, unit: "积分" },
+      ]),
+      rec("trae-cn", "t@x.com", [
+        { name: "Credits", limit: 3400, amount: 688.85, remaining: 79.7 },
+      ]),
+      rec("noabs", "n@x.com", [{ name: "credits", remaining: 50 }]),
+    ],
+    now: NOW,
+  })
+  const byProv = Object.fromEntries(report.accounts.map((a) => [a.provider, a.total]))
+  assert.equal(byProv.workbuddy.window, "Total credits")
+  assert.equal(byProv.workbuddy.remaining.toFixed(2), "5021.94")
+  assert.equal(byProv["autoclaw-cn"].remaining, 25767)
+  assert.equal(byProv["autoclaw-cn"].unit, "积分")
+  assert.equal(byProv["trae-cn"].remaining.toFixed(2), "2711.15")
+  assert.equal(byProv.noabs ?? undefined, undefined)
+})
+
+test("today usage: spent field wins, history drop converts via limit; checkin parsed from text windows", () => {
+  const now = NOW // 本地 20:00，当天 
+  const midnight = new Date(now); midnight.setHours(0, 0, 0, 0)
+  const earlier = new Date(midnight.getTime() + 3600000).toISOString()
+  const later = new Date(now - 600000).toISOString()
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("autoclaw", "a@x.com", [
+        { name: "每日签到", remaining: 100, text: true, display: "今日已签 ✓ +200" },
+        { name: "积分余额", remaining: 100, balance: 25767, unit: "积分", spent: 120, spentSince: new Date(midnight.getTime() + 60000).toISOString() },
+      ]),
+      rec("raccoon", "r-1", [
+        { name: "Daily pool", remaining: 89.2, limit: 6300, amount: 5621, unit: "credits" },
+      ]),
+      rec("nope", "n@x.com", [{ name: "每日签到", remaining: 100 }]),
+    ],
+    history: {
+      "raccoon|r-1": {
+        "Daily pool": [
+          { at: earlier, left: 91.0 },
+          { at: later, left: 89.2 },
+        ],
+      },
+    },
+    now,
+  })
+  const byProv = Object.fromEntries(report.accounts.map((a) => [a.provider, a]))
+  assert.deepEqual(byProv.autoclaw.todayUsed, { credits: 120, window: "积分余额", unit: "积分", source: "meter" })
+  assert.deepEqual(byProv.autoclaw.checkin, { done: true, text: "今日已签 ✓ +200" })
+  assert.equal(byProv.raccoon.todayUsed.credits.toFixed(1), "113.4") // (91.0-89.2)% × 6300/100
+  assert.equal(byProv.raccoon.todayUsed.source, "history")
+  assert.equal(byProv.raccoon.checkin, null)
+  assert.equal(byProv.nope.checkin, null)
+})
+
+test("today usage: a grant masking today's spend still counts the falls (net rise is not null)", () => {
+  const now = NOW
+  const midnight = new Date(now); midnight.setHours(0, 0, 0, 0)
+  const t = (h) => new Date(midnight.getTime() + h * 3600000).toISOString()
+  // 今天：用了 0.6% 后又发了 2%（94.07 → 95.79，净涨）。旧算法首末差为正 → null。
+  const report = buildExpiryReport({
+    quotaRecords: [rec("workbuddy", "hua@x.com", [{ name: "Extra credits", remaining: 95.79, limit: 500, unit: "credits" }])],
+    history: {
+      "workbuddy|hua@x.com": {
+        "Extra credits": [
+          { at: t(0.2), left: 94.07 },
+          { at: t(1), left: 93.5 },
+          { at: t(2), left: 95.5 },
+          { at: t(19), left: 95.79 },
+        ],
+      },
+    },
+    now,
+  })
+  const acc = report.accounts[0]
+  // falls: 94.07→93.5 (0.57) + 95.5→95.79 rise ignored；只有 0.57% 计入
+  assert.equal(acc.todayUsed.credits.toFixed(2), "2.85") // 0.57% × 500/100
+  assert.equal(acc.todayUsed.source, "history")
+})
+
+test("today usage: a window reset mid-day is not counted as spend", () => {
+  const now = NOW
+  const midnight = new Date(now); midnight.setHours(0, 0, 0, 0)
+  const t = (h) => new Date(midnight.getTime() + h * 3600000).toISOString()
+  // 周期窗口：清早用剩 20%，中午重置回 100% 再用 5%——重置跳变不算，只计 5%
+  const report = buildExpiryReport({
+    quotaRecords: [rec("rolling", "r@x.com", [{ name: "5 hours", remaining: 95, limit: 200, unit: "credits" }])],
+    history: {
+      "rolling|r@x.com": {
+        "5 hours": [
+          { at: t(2), left: 20, start: t(-3), resetsAt: t(2) },
+          { at: t(6), left: 100, start: t(6), resetsAt: t(11) },
+          { at: t(8), left: 95, start: t(6), resetsAt: t(11) },
+        ],
+      },
+    },
+    now,
+  })
+  const acc = report.accounts[0]
+  assert.equal(acc.todayUsed.credits.toFixed(1), "10.0") // 5% × 200/100
+})
+
+test("today usage: token windows do not compete with credit windows on max", () => {
+  const now = NOW
+  const midnight = new Date(now); midnight.setHours(0, 0, 0, 0)
+  const t = (h) => new Date(midnight.getTime() + h * 3600000).toISOString()
+  const report = buildExpiryReport({
+    quotaRecords: [rec("wb", "b@x.com", [
+      { name: "deepseek-v4 tokens (est.)", remaining: 80, limit: 100000, unit: "tokens" },
+      { name: "Credits", remaining: 90, limit: 500, unit: "credits" },
+    ])],
+    history: {
+      "wb|b@x.com": {
+        "deepseek-v4 tokens (est.)": [{ at: t(1), left: 90 }, { at: t(2), left: 80 }],
+        Credits: [{ at: t(1), left: 95 }, { at: t(2), left: 90 }],
+      },
+    },
+    now,
+  })
+  const acc = report.accounts[0]
+  assert.equal(acc.todayUsed.window, "Credits")
+  assert.equal(acc.todayUsed.unit, "credits")
+  assert.equal(acc.todayUsed.credits.toFixed(1), "25.0") // 5% × 500/100，而非 10% × 100000
+})

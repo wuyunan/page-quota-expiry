@@ -1,0 +1,67 @@
+{
+  "name": "@magpie-community/page-quota-expiry",
+  "version": "0.1.0",
+  "description": "每个账号最近一笔积分的到期时间、将损失多少、还剩多少，按到期时间升序。A page in Magpie's window listing each account's soonest credit expiry, how much it would lose and what remains, from local quota data only.",
+  "type": "module",
+  "main": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "serve.mjs",
+    "lib",
+    "page",
+    "ui",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "magpie": ">=0.1.1340"
+  },
+  "keywords": [
+    "magpie",
+    "magpie-page",
+    "magpie-plugin",
+    "quota",
+    "expiry",
+    "credits"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/magpie-community/plugins.git",
+    "directory": "packages/page-quota-expiry"
+  },
+  "homepage": "https://github.com/magpie-community/plugins/tree/main/packages/page-quota-expiry",
+  "bugs": {
+    "url": "https://github.com/magpie-community/plugins/issues"
+  },
+  "magpie": {
+    "name": "Quota Expiry",
+    "summary": {
+      "en": "Each account's soonest credit expiry, what it would lose and what remains, sorted by expiry — all from local quota data, no vendor calls.",
+      "zh": "每个账号最近一笔积分什么时候到期、会损失多少、还剩多少，按到期时间升序——只读本机额度数据，不发任何厂商请求。"
+    },
+    "page": {
+      "title": "Quota Expiry",
+      "titles": {
+        "en": "Quota Expiry",
+        "zh": "积分到期",
+        "zh-TW": "積分到期"
+      },
+      "file": "page/index.html",
+      "icon": "page/icon.svg",
+      "service": {
+        "port": 3498,
+        "option": "port"
+      }
+    },
+    "options": {
+      "port": 3498
+    },
+    "permissions": [],
+    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMwZjE3MmEiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmOTcwNjYiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48Y2lyY2xlIGN4PSIzMiIgY3k9IjM0IiByPSIxOCIvPjxwYXRoIGQ9TTMyIDI0djEwbDggNiIvPjxwYXRoIGQ9TTI0IDEwaDE2Ii8+PC9nPjwvc3ZnPg=="
+  }
+}

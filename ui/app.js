@@ -1,0 +1,437 @@
+// 页面逻辑：读 api/report，渲染每个账号最近一笔积分的到期视图。
+// 倒计时每 30 秒用本地时间重算，不重新拉数据。
+const query = new URLSearchParams(location.search);
+const theme = query.get("theme");
+if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+
+const KEY = document.querySelector('meta[name="magpie-expiry-key"]')?.content || "";
+const expanded = new Set();
+const collapsedGroups = new Set();
+
+const words = {
+  en: {
+    heading: "Quota expiry",
+    sub: "Each account's soonest credit expiry, what it would lose and what remains — spend those first",
+    refresh: "Refresh",
+    refreshing: "Refreshing…",
+    connecting: "Connecting to the service…",
+    nearest: "Nearest expiry",
+    nearestShort: "soonest",
+    todayUsed: "Used today",
+    checkinDone: "Checked in",
+    checkinUndone: "Not checked in",
+    horizon: (n) => `Expiring in ${n} days`,
+    horizonNote: (a, w) => `${a} account(s), ${w} credit pack(s)`,
+    loss: (n) => `Would be lost in ${n} days`,
+    lossNote: "sum of those packs",
+    account: "Account",
+    window: "Window",
+    totalLeft: "Total left",
+    runsout: "Would lose",
+    remaining: "Left",
+    countdown: "Expires in",
+    noExpiry: "No expiry on record",
+    detailWindow: "Window",
+    detailLeft: "Allowance",
+    detailRemaining: "Left",
+    detailReset: "Resets",
+    detailExpiry: "Expires",
+    detailRunsOut: "Would lose",
+    overdue: "overdue",
+    none: "—",
+    empty: "No account with an expiring credit pack. Magpie will fill this in the next time a provider reports expiry times.",
+    updated: (t) => `Updated ${t}`,
+    failed: (m) => `Failed to load: ${m}`,
+    noteFile: " Current quota came from the local snapshot; the gateway did not answer.",
+    noteSource: "Source: magpie's local quota snapshot via the gateway (/v1/magpie/quotas?kept=1). No vendor is contacted; countdowns are recomputed locally every 30 s.",
+  },
+  zh: {
+    heading: "积分到期",
+    sub: "每个账号最近一笔积分什么时候到期、会损失多少、还剩多少——先把快过期的用掉",
+    refresh: "刷新",
+    refreshing: "刷新中…",
+    connecting: "正在连接服务…",
+    nearest: "最近到期",
+    nearestShort: "最早",
+    todayUsed: "今日已用",
+    checkinDone: "今日已签",
+    checkinUndone: "今日未签",
+    horizon: (n) => `${n} 天内到期`,
+    horizonNote: (a, w) => `${a} 个账号、${w} 笔积分`,
+    loss: (n) => `${n} 天内将损失`,
+    lossNote: "这些积分包的合计",
+    account: "账号",
+    window: "窗口",
+    totalLeft: "总剩余",
+    runsout: "将损失",
+    remaining: "剩余",
+    countdown: "到期倒计时",
+    noExpiry: "无到期记录",
+    detailWindow: "窗口",
+    detailLeft: "额度",
+    detailRemaining: "剩余",
+    detailReset: "重置",
+    detailExpiry: "到期",
+    detailRunsOut: "将损失",
+    overdue: "已过期",
+    none: "—",
+    empty: "还没有会到期的积分包。等供应商下次报告到期时间后这里就会有数据。",
+    updated: (t) => `更新于 ${t}`,
+    failed: (m) => `加载失败：${m}`,
+    noteFile: " 当前额度取自本地快照，网关没有应答。",
+    noteSource: "数据源：magpie 本机的额度快照（网关 /v1/magpie/quotas?kept=1）。不联系任何厂商；倒计时每 30 秒本地重算。",
+  },
+};
+
+const lang = String(query.get("lang") || navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en";
+const t = words[lang];
+const locale = lang === "zh" ? "zh-CN" : "en-US";
+
+const $ = (id) => document.getElementById(id);
+
+function fmtAmount(n) {
+  if (!Number.isFinite(n) || n <= 0) return t.none;
+  const small = (v) => (Number.isInteger(v) || v >= 100 ? Math.round(v).toLocaleString(locale) : v.toFixed(1));
+  if (lang === "zh") {
+    if (n >= 1e8) return (n / 1e8).toFixed(2) + " 亿";
+    if (n >= 1e4) return (n / 1e4).toFixed(1) + " 万";
+    return small(n);
+  }
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+  if (n >= 1e4) return (n / 1e3).toFixed(1) + "K";
+  return small(n);
+}
+
+function fmtCountdown(ms) {
+  if (!Number.isFinite(ms)) return t.none;
+  if (ms <= 0) return t.overdue;
+  const minutes = Math.floor(ms / 60000);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const mins = minutes % 60;
+  if (days >= 1) return lang === "zh" ? `${days}天${hours}小时` : `${days}d ${hours}h`;
+  if (hours >= 1) return lang === "zh" ? `${hours}小时${mins}分` : `${hours}h ${mins}m`;
+  return lang === "zh" ? `${mins}分钟` : `${mins}m`;
+}
+
+function badgeClass(ms) {
+  if (!Number.isFinite(ms)) return "";
+  if (ms <= 0) return "over";
+  if (ms < 24 * 3600 * 1000) return "urgent";
+  if (ms < 72 * 3600 * 1000) return "soon";
+  return "later";
+}
+
+function fmtTime(ts) {
+  if (!ts) return t.none;
+  return new Date(ts).toLocaleString(locale, { hour12: false });
+}
+
+// 紧凑的到期时刻：同年省略年份，如 "11-19 23:59"；跨年带年份。
+function fmtShortTime(ts) {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return "";
+  const hm = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false });
+  const date = d.toLocaleDateString(locale, {
+    year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+    month: "numeric",
+    day: "numeric",
+  });
+  return `${date} ${hm}`;
+}
+
+function expiresMsOf(row, now) {
+  const at = Date.parse(row?.expiresAt);
+  return Number.isFinite(at) ? at - now : null;
+}
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function labels() {
+  $("heading").textContent = t.heading;
+  $("subheading").textContent = t.sub;
+  $("refresh").textContent = t.refresh;
+  $("th-account").textContent = t.account;
+  $("th-window").textContent = t.window;
+  $("th-todayused").textContent = t.todayUsed;
+  $("th-total").textContent = t.totalLeft;
+  $("th-runsout").textContent = t.runsout;
+  $("th-remaining").textContent = t.remaining;
+  $("th-countdown").textContent = t.countdown;
+  document.title = t.heading;
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+}
+
+let report = null;
+// 宿主重启后旧页面手里的口令会失效。沙盒 iframe（opaque origin）里 sessionStorage
+// 一访问就抛 SecurityError，所以用内存标记：location.replace 换来的新文档会把它清零，
+// 每个文档生命周期只自愈一次，避免两次 401 就死循环。
+let reloading401 = false;
+
+function render(now = Date.now()) {
+  if (!report) return;
+  const s = report.summary || {};
+  const nearestIn = expiresMsOf(s.nearest, now);
+  const nearestCard = $("nearest");
+  nearestCard.textContent = fmtCountdown(nearestIn);
+  nearestCard.className = "card-value" + (badgeClass(nearestIn) === "urgent" ? " urgent" : badgeClass(nearestIn) === "soon" ? " warn" : "");
+  $("nearest-note").textContent = s.nearest ? `${s.nearest.window}` : t.none;
+  const horizonDays = report.horizonDays || 7;
+  $("label-nearest").textContent = t.nearest;
+  $("label-horizon").textContent = t.horizon(horizonDays);
+  $("horizon").textContent = `${s.accountsInHorizon ?? 0}`;
+  $("horizon-note").textContent = t.horizonNote(s.accountsInHorizon ?? 0, s.windowsInHorizon ?? 0);
+  const lossCard = $("loss");
+  const loss = s.runsOutInHorizon || 0;
+  lossCard.textContent = fmtAmount(loss);
+  lossCard.className = "card-value" + (loss > 0 ? " warn" : "");
+  $("loss-note").textContent = t.lossNote;
+
+  $("stamp").textContent = t.updated(new Date(report.generatedAt).toLocaleTimeString(locale, { hour12: false }));
+
+  const tbody = $("rows");
+  tbody.innerHTML = "";
+  const accounts = report.accounts || [];
+  const empty = $("empty");
+  empty.hidden = accounts.length > 0;
+  if (!accounts.length) empty.textContent = t.empty;
+
+  // 按供应商分组：accounts 已按到期时间升序，组的先后即组内最早到期的先后。
+  const groups = [];
+  const byProvider = new Map();
+  for (const acc of accounts) {
+    const provider = acc.provider || "";
+    if (!byProvider.has(provider)) {
+      const group = { provider, providerName: acc.providerName || "", accounts: [] };
+      byProvider.set(provider, group);
+      groups.push(group);
+    }
+    if (!byProvider.get(provider).providerName && acc.providerName) byProvider.get(provider).providerName = acc.providerName;
+    byProvider.get(provider).accounts.push(acc);
+  }
+
+  for (const group of groups) {
+    const groupRow = el("tr", "group-row");
+    const headCell = el("td");
+    headCell.colSpan = 7;
+    const headInner = el("div", "group-head");
+    headInner.appendChild(el("span", "group-caret", collapsedGroups.has(group.provider) ? "▸" : "▾"));
+    headInner.appendChild(el("span", "group-name", group.providerName || group.provider));
+    if (group.providerName && group.providerName !== group.provider) {
+      headInner.appendChild(el("span", "group-meta", group.provider));
+    }
+    headInner.appendChild(el("span", "group-meta", `${group.accounts.length} · ` + t.nearestShort));
+    const todaySum = group.accounts.reduce(
+      (s, a) => s + (a.todayUsed && Number.isFinite(a.todayUsed.credits) ? a.todayUsed.credits : 0),
+      0,
+    );
+    if (todaySum > 0) {
+      headInner.appendChild(el("span", "group-meta", `${t.todayUsed} ${fmtAmount(todaySum)}`));
+    }
+    const first = group.accounts.find((a) => a.soonest) || null;
+    if (first) {
+      const ms = expiresMsOf(first.soonest, now);
+      headInner.appendChild(el("span", "badge " + badgeClass(ms), fmtCountdown(ms)));
+      if (first.soonest.runsOut != null) {
+        headInner.appendChild(el("span", "group-meta", `${t.runsout} ${fmtAmount(first.soonest.runsOut)}`));
+      }
+    } else {
+      headInner.appendChild(el("span", "group-meta", t.noExpiry));
+    }
+    headCell.appendChild(headInner);
+    groupRow.appendChild(headCell);
+    groupRow.addEventListener("click", () => {
+      if (collapsedGroups.has(group.provider)) collapsedGroups.delete(group.provider);
+      else collapsedGroups.add(group.provider);
+      render(now);
+    });
+    tbody.appendChild(groupRow);
+
+    if (collapsedGroups.has(group.provider)) continue;
+
+    for (const acc of group.accounts) {
+    const row = el("tr", "model-row");
+    if (!acc.soonest) row.classList.add("muted-row");
+
+    const cell = el("td", "col-model");
+    const name = el("div", "account");
+    const dot = el("span", "dot " + (acc.soonest ? "ok" : "none"));
+    name.appendChild(dot);
+    const primary = el("span", "nm", acc.alias || acc.user || acc.provider);
+    name.appendChild(primary);
+    if (acc.plan) name.appendChild(el("span", "plan-chip", acc.plan));
+    cell.appendChild(name);
+
+    const status = el("div", "account-status");
+    if (acc.checkin) {
+      status.appendChild(el("span", "chip" + (acc.checkin.done ? " ok" : ""), acc.checkin.done ? t.checkinDone : t.checkinUndone));
+    }
+    if (status.childNodes.length) cell.appendChild(status);
+
+    if (acc.alias && acc.user && acc.alias !== acc.user) {
+      cell.appendChild(el("div", "account-sub", acc.user.length > 26 ? acc.user.slice(0, 12) + "…" + acc.user.slice(-8) : acc.user));
+    }
+    row.appendChild(cell);
+
+    row.appendChild(el("td", null, acc.soonest ? acc.soonest.window : t.noExpiry));
+
+    const usedToday = el("td", "num");
+    if (acc.todayUsed && Number.isFinite(acc.todayUsed.credits)) {
+      const unit = acc.todayUsed.unit ? " " + acc.todayUsed.unit : "";
+      usedToday.appendChild(el("span", "total-num", fmtAmount(acc.todayUsed.credits)));
+      if (unit) usedToday.appendChild(el("span", "total-unit", unit));
+      if (acc.todayUsed.source === "history") usedToday.title = "≈（按额度读数历史估算）";
+    } else {
+      usedToday.textContent = "—";
+      usedToday.classList.add("muted");
+    }
+    row.appendChild(usedToday);
+
+    const total = el("td", "num");
+    if (acc.total) {
+      total.appendChild(el("span", "total-num", fmtAmount(acc.total.remaining)));
+      if (acc.total.unit) total.appendChild(el("span", "total-unit", " " + acc.total.unit));
+    } else {
+      total.textContent = t.none;
+    }
+    row.appendChild(total);
+
+    const runsOut = el("td", "num", acc.soonest && acc.soonest.runsOut != null ? fmtAmount(acc.soonest.runsOut) : t.none);
+    row.appendChild(runsOut);
+
+    const rem = acc.soonest?.remaining;
+    row.appendChild(el("td", "num", rem != null ? Number(rem).toFixed(0) + "%" : t.none));
+
+    const ms = expiresMsOf(acc.soonest, now);
+    const cd = el("td", "num");
+    if (ms != null) {
+      cd.appendChild(el("span", "badge " + badgeClass(ms), fmtCountdown(ms)));
+      const abs = el("div", "cd-abs", fmtShortTime(acc.soonest.expiresAt));
+      cd.appendChild(abs);
+    } else {
+      cd.textContent = t.none;
+    }
+    row.appendChild(cd);
+
+    row.addEventListener("click", () => {
+      if (expanded.has(acc.key)) expanded.delete(acc.key);
+      else expanded.add(acc.key);
+      render(now);
+    });
+    tbody.appendChild(row);
+
+    if (!expanded.has(acc.key)) continue;
+
+    const detailRow = el("tr", "detail-row");
+    const detailCell = el("td");
+    detailCell.colSpan = 7;
+    const box = el("div", "detail");
+    const table = el("table");
+    const head = el("thead");
+    const headRow = el("tr");
+    headRow.appendChild(el("th", null, t.detailWindow));
+    headRow.appendChild(el("th", "num", t.detailLeft));
+    headRow.appendChild(el("th", "num", t.detailRemaining));
+    headRow.appendChild(el("th", "num", t.detailReset));
+    headRow.appendChild(el("th", "num", t.detailExpiry));
+    headRow.appendChild(el("th", "num", t.detailRunsOut));
+    head.appendChild(headRow);
+    table.appendChild(head);
+    const body = el("tbody");
+    for (const w of acc.windows || []) {
+      const detail = el("tr");
+      detail.appendChild(el("td", null, w.name));
+      const allowance = w.display || (w.limit != null && w.amount != null ? `${fmtAmount(w.amount)} / ${fmtAmount(w.limit)}` : t.none);
+      detail.appendChild(el("td", "num", allowance));
+      detail.appendChild(el("td", "num", w.remaining != null ? Number(w.remaining).toFixed(0) + "%" : t.none));
+      detail.appendChild(el("td", "num", w.resetsAt ? fmtTime(w.resetsAt) : t.none));
+      const exp = el("td", "num" + (w.overdue ? " over" : ""), w.runsOutAt ? fmtTime(w.runsOutAt) + (w.overdue ? ` (${t.overdue})` : "") : t.none);
+      detail.appendChild(exp);
+      detail.appendChild(el("td", "num", w.runsOut != null ? fmtAmount(w.runsOut) : t.none));
+      body.appendChild(detail);
+    }
+    table.appendChild(body);
+    box.appendChild(table);
+    detailCell.appendChild(box);
+    detailRow.appendChild(detailCell);
+    tbody.appendChild(detailRow);
+    }
+  }
+
+  const note = $("note");
+  note.textContent = t.noteSource + (report.source === "file" ? t.noteFile : "");
+}
+
+async function load(force, attempt = 0) {
+  const button = $("refresh");
+  button.disabled = true;
+  button.textContent = t.refreshing;
+  try {
+    // 桌面版（window.__buildReport 由宿主注入）：数据来自 window.host 绑定，
+    // 报告用同一份 report.mjs 本地构建，不走 /api/report、不需要口令。
+    if (window.__buildReport) {
+      report = await window.__buildReport(force === true);
+      render();
+      return;
+    }
+    const suffix = force ? "?force=1" : "";
+    const init = { method: force ? "POST" : "GET", headers: { "x-magpie-expiry-key": KEY } };
+    // 直接访问时两种写法等价；经 magpie 的 service 代理、页面挂在子路径下时，
+    // 只有相对路径会带上代理前缀，所以先用相对路径，404 再退回根路径。
+    let res;
+    try {
+      res = await fetch("api/report" + suffix, init);
+      if (res.status === 404) res = await fetch("/api/report" + suffix, init);
+    } catch {
+      res = await fetch("/api/report" + suffix, init);
+    }
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const error = new Error(body.error || "HTTP " + res.status);
+      error.http = true;
+      error.status = res.status;
+      throw error;
+    }
+    report = await res.json();
+    render();
+  } catch (error) {
+    // 宿主重启后旧页面手里的口令会失效：换一个地址重新载入，拿新口令。
+    if (error.http && error.status === 401) {
+      if (!reloading401) {
+        reloading401 = true;
+        const next = new URL(location.href);
+        next.searchParams.set("_r", String(Date.now()));
+        location.replace(next.href);
+        return;
+      }
+    }
+    // 只有网络错误才重试；HTTP 错误直接显示，避免一直停在"正在连接"。
+    if (!error.http && attempt < 20) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      if (attempt === 0) $("stamp").textContent = t.connecting;
+      return load(force, attempt + 1);
+    }
+    $("stamp").textContent = t.failed(String(error.message || error));
+  } finally {
+    button.disabled = false;
+    button.textContent = t.refresh;
+  }
+}
+
+labels();
+$("refresh").addEventListener("click", () => load(true));
+load(false);
+// 每 30 秒用本地时间重算倒计时（不动数据）；每 5 分钟拉一次新数据。
+setInterval(() => render(), 30000);
+setInterval(() => load(false), 300000);
+// 切回这个页签时立刻重算并拉一次，避免看到切走之前的旧表。
+window.addEventListener("focus", () => { render(); load(false); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) { render(); load(false); }
+});

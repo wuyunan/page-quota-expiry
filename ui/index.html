@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quota Expiry</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div class="title">
+      <h1 id="heading">Quota Expiry</h1>
+      <p class="sub" id="subheading"></p>
+    </div>
+    <div class="actions">
+      <span id="stamp" class="stamp"></span>
+      <button id="refresh" type="button"></button>
+    </div>
+  </header>
+
+  <section class="cards">
+    <div class="card">
+      <div class="card-label" id="label-nearest"></div>
+      <div class="card-value" id="nearest">—</div>
+      <div class="card-note" id="nearest-note"></div>
+    </div>
+    <div class="card">
+      <div class="card-label" id="label-horizon"></div>
+      <div class="card-value" id="horizon">—</div>
+      <div class="card-note" id="horizon-note"></div>
+    </div>
+    <div class="card">
+      <div class="card-label" id="label-loss"></div>
+      <div class="card-value" id="loss">—</div>
+      <div class="card-note" id="loss-note"></div>
+    </div>
+  </section>
+
+  <section class="table-wrap">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th class="col-model" id="th-account"></th>
+          <th id="th-window"></th>
+          <th class="num" id="th-todayused"></th>
+          <th class="num" id="th-total"></th>
+          <th class="num" id="th-runsout"></th>
+          <th class="num" id="th-remaining"></th>
+          <th class="num" id="th-countdown"></th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="empty" class="empty" hidden></div>
+  </section>
+
+  <footer class="foot">
+    <p id="note"></p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

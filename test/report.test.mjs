@@ -268,3 +268,47 @@ test("total: limit+remaining stands in when amount is omitted (magpie's omitempt
   assert.equal(byProv.workbuddy.window, "Total credits")
   assert.equal(byProv.kiro.remaining, 0) // 50 × (100-100)%
 })
+
+test("pins: pinned providers lead in pin order, group-internal order kept, summary unchanged", () => {
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("aa", "a@example.com", [{ name: "积分余额", runsOutAt: day(5), runsOut: 100, remaining: 90 }]),
+      rec("aa", "a2@example.com", [{ name: "积分余额", runsOutAt: day(6), runsOut: 100, remaining: 80 }]),
+      rec("bb", "b@example.com", [{ name: "积分余额", runsOutAt: day(1), runsOut: 100, remaining: 50 }]),
+      rec("cc", "c@example.com", [{ name: "Total credits", remaining: 40 }]),
+    ],
+    pins: ["bb", "cc"],
+    now: NOW,
+  })
+  assert.deepEqual(report.accounts.map((a) => a.provider), ["bb", "cc", "aa", "aa"])
+  // 组内相对顺序不变：aa 的两个账号仍按到期时间
+  const aa = report.accounts.filter((a) => a.provider === "aa")
+  assert.ok(aa[0].soonest.expiresIn < aa[1].soonest.expiresIn)
+  assert.deepEqual(report.pins, ["bb", "cc"])
+  // 置顶只改展示顺序，不改摘要（最近到期仍是 bb 的 day(1)）
+  assert.equal(report.summary.nearest.provider, "bb")
+})
+
+test("pins: empty or absent pins keep the old order exactly", () => {
+  const qrs = [
+    rec("late", "b@example.com", [{ name: "积分余额", runsOutAt: day(10), runsOut: 5000, remaining: 80 }]),
+    rec("soon", "a@example.com", [{ name: "积分余额", runsOutAt: day(2), runsOut: 10000, remaining: 100 }]),
+  ]
+  const base = buildExpiryReport({ quotaRecords: qrs, now: NOW })
+  const empty = buildExpiryReport({ quotaRecords: qrs, pins: [], now: NOW })
+  assert.deepEqual(empty.accounts.map((a) => a.provider), base.accounts.map((a) => a.provider))
+  assert.deepEqual(empty.accounts.map((a) => a.provider), ["soon", "late"])
+  assert.deepEqual(empty.pins, [])
+})
+
+test("icon from the quota record rides on the account row (first non-empty wins)", () => {
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("claude", "a@example.com", [{ name: "积分余额", runsOutAt: day(2), runsOut: 10, remaining: 90 }]),
+      { provider: "claude", user: "a@example.com", icon: "claude-color", windows: [{ name: "积分余额", runsOutAt: day(2), runsOut: 10, remaining: 90 }] },
+    ],
+    now: NOW,
+  })
+  assert.equal(report.accounts.length, 1)
+  assert.equal(report.accounts[0].icon, "claude-color")
+})

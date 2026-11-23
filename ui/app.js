@@ -44,6 +44,8 @@ const words = {
     failed: (m) => `Failed to load: ${m}`,
     noteFile: " Current quota came from the local snapshot; the gateway did not answer.",
     noteSource: "Source: magpie's local quota snapshot via the gateway (/v1/magpie/quotas?kept=1). No vendor is contacted; countdowns are recomputed locally every 30 s.",
+    pin: "Pin to top",
+    unpin: "Unpin",
   },
   zh: {
     heading: "积分到期",
@@ -80,6 +82,8 @@ const words = {
     failed: (m) => `加载失败：${m}`,
     noteFile: " 当前额度取自本地快照，网关没有应答。",
     noteSource: "数据源：magpie 本机的额度快照（网关 /v1/magpie/quotas?kept=1）。不联系任何厂商；倒计时每 30 秒本地重算。",
+    pin: "置顶",
+    unpin: "取消置顶",
   },
 };
 
@@ -174,6 +178,103 @@ let report = null;
 // 每个文档生命周期只自愈一次，避免两次 401 就死循环。
 let reloading401 = false;
 
+// 本地重排：置顶供应商的账号提到最前（按置顶先后），其余保持原序；
+// 与 report.mjs 的 pins 排序同一规则，置顶切换后不重新拉数据就能看到新顺序。
+function applyPins(rep, pins) {
+  const idx = new Map((pins || []).map((p, i) => [String(p), i]));
+  const pinned = [];
+  const rest = [];
+  for (const a of rep.accounts || []) (idx.has(a.provider) ? pinned : rest).push(a);
+  pinned.sort((x, y) => idx.get(x.provider) - idx.get(y.provider));
+  rep.accounts = [...pinned, ...rest];
+  rep.pins = [...(pins || [])];
+}
+
+// 保存置顶：桌面版走宿主绑定，服务版走 /api/pins（带页面口令）。失败时保留本地顺序但下次加载会回来。
+async function savePinsToHost(keys) {
+  if (window.__setPins) return window.__setPins(keys);
+  const init = { method: "POST", headers: { "x-magpie-expiry-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ pins: keys }) };
+  let res;
+  try {
+    res = await fetch("api/pins", init);
+    if (res.status === 404) res = await fetch("/api/pins", init);
+  } catch {
+    res = await fetch("/api/pins", init);
+  }
+  if (!res.ok) throw new Error("HTTP " + res.status);
+}
+
+async function togglePin(provider) {
+  const cur = (report && report.pins) || [];
+  const next = cur.includes(provider) ? cur.filter((p) => p !== provider) : [...cur, provider];
+  try {
+    await savePinsToHost(next);
+  } catch (e) {
+    $("stamp").textContent = t.failed(String(e.message || e));
+    return;
+  }
+  if (report) applyPins(report, next);
+  render();
+}
+
+// 供应商图标：report.icons 是服务端/宿主解析好的 { 名: {src, mono} }；
+// mono 的单色 SVG 用 mask 以文字色绘制（跟 magpie 一样），彩色的直接画 <img>。
+const GENERIC_ICON = 'M8 2.2 13.2 5.1v5.8L8 13.8 2.8 10.9V5.1Z M8 8v5.8 M2.8 5.1 8 8l5.2-2.9';
+function provIcon(name) {
+  const box = document.createElement("span");
+  box.className = "prov-icon";
+  const ic = name && report && report.icons && report.icons[name];
+  if (!ic) {
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    const path = document.createElementNS(svgNS, "path");
+    path.setAttribute("d", GENERIC_ICON);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.4");
+    svg.appendChild(path);
+    box.classList.add("generic");
+    box.appendChild(svg);
+    return box;
+  }
+  if (ic.mono) {
+    box.style.maskImage = `url("${ic.src}")`;
+    box.style.webkitMaskImage = `url("${ic.src}")`;
+  } else {
+    const img = document.createElement("img");
+    img.src = ic.src;
+    img.alt = "";
+    img.draggable = false;
+    img.onerror = () => { img.remove(); box.classList.add("generic"); };
+    box.appendChild(img);
+  }
+  return box;
+}
+
+const PIN_SVG = 'M9 2.5 13.5 7l-2 .5-2.7 2.7c.2 1.2-.2 2.4-1.1 3.3L4.9 10.7 1.5 14l.7.7 3.3-3.4-2.8-2.8c.9-.9 2.1-1.3 3.3-1.1L8.4 4.7Z';
+function pinButton(provider, pinned) {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const box = document.createElement("span");
+  box.className = "pin-btn" + (pinned ? " pinned" : "");
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 14 14");
+  const path = document.createElementNS(svgNS, "path");
+  path.setAttribute("d", PIN_SVG);
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "1.2");
+  path.setAttribute("stroke-linejoin", "round");
+  svg.appendChild(path);
+  box.appendChild(svg);
+  box.title = pinned ? t.unpin : t.pin;
+  box.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    togglePin(provider);
+  });
+  return box;
+}
+
 function render(now = Date.now()) {
   if (!report) return;
   const s = report.summary || {};
@@ -218,10 +319,12 @@ function render(now = Date.now()) {
 
   for (const group of groups) {
     const groupRow = el("tr", "group-row");
+    if ((report.pins || []).includes(group.provider)) groupRow.classList.add("pinned");
     const headCell = el("td");
     headCell.colSpan = 7;
     const headInner = el("div", "group-head");
     headInner.appendChild(el("span", "group-caret", collapsedGroups.has(group.provider) ? "▸" : "▾"));
+    headInner.appendChild(provIcon(group.accounts[0]?.icon || ""));
     headInner.appendChild(el("span", "group-name", group.providerName || group.provider));
     if (group.providerName && group.providerName !== group.provider) {
       headInner.appendChild(el("span", "group-meta", group.provider));
@@ -244,6 +347,7 @@ function render(now = Date.now()) {
     } else {
       headInner.appendChild(el("span", "group-meta", t.noExpiry));
     }
+    headInner.appendChild(pinButton(group.provider, (report.pins || []).includes(group.provider)));
     headCell.appendChild(headInner);
     groupRow.appendChild(headCell);
     groupRow.addEventListener("click", () => {

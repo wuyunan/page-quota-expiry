@@ -20,7 +20,9 @@ const files = [
 for (const [src, dst] of files) {
   cpSync(join(pkg, src), join(assets, dst));
 }
-console.log("copied", files.length, "files into assets/");
+// 内置供应商图标：整个目录拷入，Go 侧 go:embed 后按名字取 data URL。
+cpSync(join(pkg, "ui", "icons"), join(assets, "icons"), { recursive: true });
+console.log("copied", files.length, "files + icons/ into assets/");
 
 // 图标资源（rsrc_windows_amd64.syso）已被 go build 自动拾取。
 // 改图标后重新生成：go run genicon.go && go-winres simply --arch amd64 --manifest gui --icon icon.ico --product-name "Quota Expiry" --product-version 0.1.0 --file-version 0.1.0 --file-description "积分到期 — magpie 额度快照查看器" --copyright "MIT"

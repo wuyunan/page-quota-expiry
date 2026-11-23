@@ -300,15 +300,3 @@ test("pins: empty or absent pins keep the old order exactly", () => {
   assert.deepEqual(empty.accounts.map((a) => a.provider), ["soon", "late"])
   assert.deepEqual(empty.pins, [])
 })
-
-test("icon from the quota record rides on the account row (first non-empty wins)", () => {
-  const report = buildExpiryReport({
-    quotaRecords: [
-      rec("claude", "a@example.com", [{ name: "积分余额", runsOutAt: day(2), runsOut: 10, remaining: 90 }]),
-      { provider: "claude", user: "a@example.com", icon: "claude-color", windows: [{ name: "积分余额", runsOutAt: day(2), runsOut: 10, remaining: 90 }] },
-    ],
-    now: NOW,
-  })
-  assert.equal(report.accounts.length, 1)
-  assert.equal(report.accounts[0].icon, "claude-color")
-})

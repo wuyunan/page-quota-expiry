@@ -1,6 +1,7 @@
-# 设计：供应商置顶（+ 供应商图标）
+# 设计：供应商置顶
 
-状态：已实施并验证（2026-11-23）；多个置顶按置顶先后排序；图标方案见第 7 节
+状态：已实施并验证（2026-11-23）；多个置顶按置顶先后排序。
+（曾一并实施的供应商图标经用户确认后撤除——显示效果不对，代码已完全移除，只保留置顶。）
 日期：2026-11-23
 
 ## 1. 现状排序规则
@@ -41,10 +42,3 @@ pins 是供应商 id 数组（如 `["workbuddy"]`），空数组时行为与现�
 ## 6. 改动范围
 
 `lib/report.mjs`、`lib/server.mjs`、`ui/app.js`、`ui/style.css`（图钉样式）、`desktop/main.go`、`desktop/boot.js`、`test/report.test.mjs`。
-
-## 7. 供应商图标（实施时一并加入）
-
-- 网关 `/v1/magpie/quotas` 的 `Quota` 结构不带 `icon`（那是 GUI 侧字段），快照 `quotas.json` 里有 → 服务端/宿主按 `provider|user` 把 icon 补进记录。
-- 内置图标：magpie 打包内嵌的 217 个（1.2MB）随插件分发在 `ui/icons/`，服务端静态托管 `/icons/<name>.svg|png`（只认这个形态的名字，防遍历）；桌面版 `go:embed assets/icons` 后按名字给 data URL。
-- 用户自传图标（`file:<hash>.<ext>`）：读 magpie 配置目录的 `icons/` 文件夹，data URL 返回（文件名规则与 magpie `provider.IconFile` 一致，防目录穿越）。
-- 单色 SVG（非 `-color` 后缀）用 CSS mask 以文字色绘制（跟 magpie 的 `icon()` 一样）；找不到的画 generic 轮廓。

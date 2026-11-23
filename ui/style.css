@@ -133,12 +133,6 @@ tr.group-row:hover > td { background: color-mix(in srgb, var(--accent-soft) 55%,
 .total-unit { color: var(--muted); font-size: 11px; }
 td.num.muted { color: var(--muted); opacity: .6; }
 
-/* 供应商图标（组头）：mono SVG 用 mask 以文字色绘制，彩色的直接画图 */
-.prov-icon { width: 16px; height: 16px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
-.prov-icon img { width: 16px; height: 16px; object-fit: contain; display: block; }
-.prov-icon.generic { color: var(--muted); }
-.prov-icon.generic svg { width: 14px; height: 14px; }
-
 /* 置顶图钉：置顶时填充并高亮，未置顶时浅淡、组头悬停才显眼 */
 .pin-btn { width: 20px; height: 20px; flex: none; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; cursor: pointer; color: var(--muted); opacity: .35; transition: opacity .15s, color .15s; }
 .group-row:hover .pin-btn { opacity: .8; }

@@ -217,41 +217,6 @@ async function togglePin(provider) {
   render();
 }
 
-// 供应商图标：report.icons 是服务端/宿主解析好的 { 名: {src, mono} }；
-// mono 的单色 SVG 用 mask 以文字色绘制（跟 magpie 一样），彩色的直接画 <img>。
-const GENERIC_ICON = 'M8 2.2 13.2 5.1v5.8L8 13.8 2.8 10.9V5.1Z M8 8v5.8 M2.8 5.1 8 8l5.2-2.9';
-function provIcon(name) {
-  const box = document.createElement("span");
-  box.className = "prov-icon";
-  const ic = name && report && report.icons && report.icons[name];
-  if (!ic) {
-    const svgNS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(svgNS, "svg");
-    svg.setAttribute("viewBox", "0 0 16 16");
-    const path = document.createElementNS(svgNS, "path");
-    path.setAttribute("d", GENERIC_ICON);
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke", "currentColor");
-    path.setAttribute("stroke-width", "1.4");
-    svg.appendChild(path);
-    box.classList.add("generic");
-    box.appendChild(svg);
-    return box;
-  }
-  if (ic.mono) {
-    box.style.maskImage = `url("${ic.src}")`;
-    box.style.webkitMaskImage = `url("${ic.src}")`;
-  } else {
-    const img = document.createElement("img");
-    img.src = ic.src;
-    img.alt = "";
-    img.draggable = false;
-    img.onerror = () => { img.remove(); box.classList.add("generic"); };
-    box.appendChild(img);
-  }
-  return box;
-}
-
 const PIN_SVG = 'M9 2.5 13.5 7l-2 .5-2.7 2.7c.2 1.2-.2 2.4-1.1 3.3L4.9 10.7 1.5 14l.7.7 3.3-3.4-2.8-2.8c.9-.9 2.1-1.3 3.3-1.1L8.4 4.7Z';
 function pinButton(provider, pinned) {
   const svgNS = "http://www.w3.org/2000/svg";
@@ -324,7 +289,6 @@ function render(now = Date.now()) {
     headCell.colSpan = 7;
     const headInner = el("div", "group-head");
     headInner.appendChild(el("span", "group-caret", collapsedGroups.has(group.provider) ? "▸" : "▾"));
-    headInner.appendChild(provIcon(group.accounts[0]?.icon || ""));
     headInner.appendChild(el("span", "group-name", group.providerName || group.provider));
     if (group.providerName && group.providerName !== group.provider) {
       headInner.appendChild(el("span", "group-meta", group.provider));

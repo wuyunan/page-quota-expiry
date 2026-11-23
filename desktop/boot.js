@@ -11,7 +11,6 @@ window.__buildReport = async (force) => {
     now: Date.now(),
     pins,
   });
-  report.icons = raw.icons || {};
   report.source = raw.source || "file";
   report.sourceError = raw.sourceError || "";
   return report;

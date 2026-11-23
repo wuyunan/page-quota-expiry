@@ -1,4 +1,5 @@
 # 构建产物：build.mjs 拷贝的共享文件、编译输出、资源编译结果（均可重建）
 assets/
 quota-expiry.exe
+quota-expiry.exe~
 *.syso

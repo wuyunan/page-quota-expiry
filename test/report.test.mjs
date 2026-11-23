@@ -240,3 +240,31 @@ test("today usage: token windows do not compete with credit windows on max", () 
   assert.equal(acc.todayUsed.unit, "credits")
   assert.equal(acc.todayUsed.credits.toFixed(1), "25.0") // 5% × 500/100，而非 10% × 100000
 })
+
+test("total: limit+remaining stands in when amount is omitted (magpie's omitempty on a zero-used window)", () => {
+  // 周期初 used=0：magpie 的 Amount 是 omitempty，JSON 里没有 amount，
+  // loomy/kiro/modelscope/workbuddy 的窗口长这样——总剩余要用 limit × remaining% 还原
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("loomy", "186****1325", [
+        { name: "积分合计", used: 0, remaining: 100, limit: 5626, unit: "credits", runsOutAt: day(2), runsOut: 4984 },
+        { name: "每日赠送积分", used: 0, remaining: 100, display: "4984 credits", text: true },
+      ]),
+      rec("workbuddy", "ff@x.com", [
+        { name: "Credits", used: 0, remaining: 100, limit: 500, unit: "credits" },
+        { name: "Total credits", used: 7.89, remaining: 92.1057620121304, limit: 5276, amount: 416.5, unit: "credits" },
+      ]),
+      rec("kiro", "k@x.com", [
+        { name: "Credits", used: 100, remaining: 0, limit: 50, unit: "credits" }, // 只有 used，无 remaining
+      ]),
+    ],
+    now: NOW,
+  })
+  const byProv = Object.fromEntries(report.accounts.map((a) => [a.provider, a.total]))
+  assert.equal(byProv.loomy.remaining, 5626) // 5626 × 100%
+  assert.equal(byProv.loomy.window, "积分合计")
+  // 有 amount 的聚合窗口照旧走 limit-amount，且 Total 名字优先
+  assert.equal(byProv.workbuddy.remaining.toFixed(2), "4859.50") // 5276 - 416.5
+  assert.equal(byProv.workbuddy.window, "Total credits")
+  assert.equal(byProv.kiro.remaining, 0) // 50 × (100-100)%
+})

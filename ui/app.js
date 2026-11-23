@@ -21,9 +21,9 @@ const words = {
     checkinDone: "Checked in",
     checkinUndone: "Not checked in",
     horizon: (n) => `Expiring in ${n} days`,
-    horizonNote: (a, w) => `${a} account(s), ${w} credit pack(s)`,
+    accountsCount: (n) => `${n} ${n === 1 ? "account" : "accounts"}`,
+    packsCount: (n) => `${n} ${n === 1 ? "pack" : "packs"}`,
     loss: (n) => `Would be lost in ${n} days`,
-    lossNote: "sum of those packs",
     account: "Account",
     window: "Window",
     totalLeft: "Total left",
@@ -59,9 +59,9 @@ const words = {
     checkinDone: "今日已签",
     checkinUndone: "今日未签",
     horizon: (n) => `${n} 天内到期`,
-    horizonNote: (a, w) => `${a} 个账号、${w} 笔积分`,
+    accountsCount: (n) => `${n} 个账号`,
+    packsCount: (n) => `${n} 笔积分`,
     loss: (n) => `${n} 天内将损失`,
-    lossNote: "这些积分包的合计",
     account: "账号",
     window: "窗口",
     totalLeft: "总剩余",
@@ -244,20 +244,20 @@ function render(now = Date.now()) {
   if (!report) return;
   const s = report.summary || {};
   const nearestIn = expiresMsOf(s.nearest, now);
-  const nearestCard = $("nearest");
-  nearestCard.textContent = fmtCountdown(nearestIn);
-  nearestCard.className = "card-value" + (badgeClass(nearestIn) === "urgent" ? " urgent" : badgeClass(nearestIn) === "soon" ? " warn" : "");
-  $("nearest-note").textContent = s.nearest ? `${s.nearest.window}` : t.none;
+  const nearestValue = $("nearest");
+  nearestValue.textContent = fmtCountdown(nearestIn);
+  nearestValue.className = "stat-value" + (badgeClass(nearestIn) === "urgent" ? " urgent" : badgeClass(nearestIn) === "soon" ? " warn" : "");
+  $("nearest-note").textContent = s.nearest ? `${s.nearest.window}` : "";
   const horizonDays = report.horizonDays || 7;
   $("label-nearest").textContent = t.nearest;
   $("label-horizon").textContent = t.horizon(horizonDays);
-  $("horizon").textContent = `${s.accountsInHorizon ?? 0}`;
-  $("horizon-note").textContent = t.horizonNote(s.accountsInHorizon ?? 0, s.windowsInHorizon ?? 0);
-  const lossCard = $("loss");
+  $("label-loss").textContent = t.loss(horizonDays);
+  $("horizon").textContent = t.accountsCount(s.accountsInHorizon ?? 0);
+  $("horizon-note").textContent = t.packsCount(s.windowsInHorizon ?? 0);
+  const lossValue = $("loss");
   const loss = s.runsOutInHorizon || 0;
-  lossCard.textContent = fmtAmount(loss);
-  lossCard.className = "card-value" + (loss > 0 ? " warn" : "");
-  $("loss-note").textContent = t.lossNote;
+  lossValue.textContent = fmtAmount(loss);
+  lossValue.className = "stat-value" + (loss > 0 ? " warn" : "");
 
   $("stamp").textContent = t.updated(new Date(report.generatedAt).toLocaleTimeString(locale, { hour12: false }));
 

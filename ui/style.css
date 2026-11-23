@@ -45,16 +45,21 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; }
+html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg);
   color: var(--fg);
   font: 13px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow: hidden;
 }
-.wrap { max-width: 1020px; margin: 0 auto; padding: 22px 20px 40px; }
+/* 整页固定：标题、概览、表头不参与滚动，只有账号列表在 .table-wrap 里滚。 */
+.wrap {
+  max-width: 1020px; height: 100%; margin: 0 auto; padding: 22px 20px 14px;
+  display: flex; flex-direction: column;
+}
 
-.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.top { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .title h1 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: .2px; }
 .title .sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
 .actions { display: flex; align-items: center; gap: 10px; flex: none; }
@@ -68,17 +73,28 @@ button:hover { border-color: var(--accent); }
 button:active { transform: translateY(1px); }
 button:disabled { opacity: .55; cursor: default; }
 
-.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-.card-label { color: var(--muted); font-size: 12px; }
-.card-value { font-size: 22px; font-weight: 650; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
-.card-value.urgent { color: var(--danger); }
-.card-value.warn { color: var(--warn); }
-.card-note { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 概览压成一行：省掉三张卡的高度，列表能多显示几行。 */
+.stats {
+  flex: none; display: flex; align-items: baseline; gap: 16px; margin-bottom: 12px;
+  padding: 8px 16px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; overflow: hidden; white-space: nowrap;
+}
+.stat { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.stat + .stat { border-left: 1px solid var(--line); padding-left: 16px; }
+.stat-label { color: var(--muted); font-size: 12px; flex: none; }
+.stat-value { font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; flex: none; }
+.stat-value.urgent { color: var(--danger); }
+.stat-value.warn { color: var(--warn); }
+.stat-note { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+.stat-note:not(:empty)::before { content: "·"; margin-right: 5px; opacity: .55; }
 
-.table-wrap { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.table-wrap {
+  flex: 1 1 auto; min-height: 0; overflow: auto;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+}
 .grid { width: 100%; border-collapse: collapse; }
 .grid th {
+  position: sticky; top: 0; z-index: 2; background: var(--card);
   text-align: left; font-weight: 550; color: var(--muted); font-size: 12px;
   padding: 11px 14px; border-bottom: 1px solid var(--line); white-space: nowrap;
 }
@@ -124,7 +140,7 @@ tr.group-row:hover > td { background: color-mix(in srgb, var(--accent-soft) 55%,
 .detail td.over { color: var(--danger); }
 
 .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
-.foot { margin-top: 14px; color: var(--muted); font-size: 12px; }
+.foot { flex: none; margin-top: 10px; color: var(--muted); font-size: 11.5px; }
 .foot p { margin: 4px 0; }
 .foot b { color: var(--fg); font-weight: 550; }
 .spin { animation: spin 1s linear infinite; display: inline-block; }

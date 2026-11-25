@@ -241,6 +241,32 @@ test("today usage: token windows do not compete with credit windows on max", () 
   assert.equal(acc.todayUsed.credits.toFixed(1), "25.0") // 5% × 500/100，而非 10% × 100000
 })
 
+test("today usage: a token-only drop is not credits — it shows as nothing", () => {
+  // 真实案例（11-25）：tokens (est.) 窗口 limit 2 亿，今天降 0.07%，
+  // 旧逻辑把 0.07% × 2亿/100 = 14 万 tokens 当积分显示成"今日已用 14.0 万"。
+  const now = NOW
+  const midnight = new Date(now); midnight.setHours(0, 0, 0, 0)
+  const t = (h) => new Date(midnight.getTime() + h * 3600000).toISOString()
+  const report = buildExpiryReport({
+    quotaRecords: [rec("workbuddy", "ff@x.com", [
+      { name: "Credits", remaining: 100, limit: 500, unit: "credits" },
+      { name: "Extra credits", remaining: 89.59, limit: 4768, amount: 496.22, unit: "credits" },
+      { name: "deepseek-v4.1-flash tokens (est.)", remaining: 21.21, limit: 200000000 },
+    ])],
+    history: {
+      "workbuddy|ff@x.com": {
+        Credits: [{ at: t(1), left: 100 }, { at: t(2), left: 100 }],
+        "Extra credits": [{ at: t(1), left: 89.59 }, { at: t(2), left: 89.59 }],
+        "deepseek-v4.1-flash tokens (est.)": [{ at: t(1), left: 21.28 }, { at: t(2), left: 21.21 }],
+      },
+    },
+    now,
+  })
+  const acc = report.accounts[0]
+  // 积分窗口今天没有下降读数 → null；token 降幅（0.07% × 2亿）不换成积分
+  assert.equal(acc.todayUsed ?? undefined, undefined)
+})
+
 test("total: limit+remaining stands in when amount is omitted (magpie's omitempty on a zero-used window)", () => {
   // 周期初 used=0：magpie 的 Amount 是 omitempty，JSON 里没有 amount，
   // loomy/kiro/modelscope/workbuddy 的窗口长这样——总剩余要用 limit × remaining% 还原

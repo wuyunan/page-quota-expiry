@@ -100,6 +100,7 @@ button:disabled { opacity: .55; cursor: default; }
 }
 .grid th.num, .grid td.num { text-align: right; }
 .grid td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.grid td:nth-child(2) { white-space: nowrap; } /* 窗口名不折行 */
 .grid tbody tr.model-row { cursor: pointer; }
 .grid tbody tr.model-row:hover { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
 .grid tbody tr:last-child td { border-bottom: none; }
@@ -148,6 +149,17 @@ tr.group-row:hover > td { background: color-mix(in srgb, var(--accent-soft) 55%,
 .total-num { font-variant-numeric: tabular-nums; }
 .total-unit { color: var(--muted); font-size: 11px; }
 td.num.muted { color: var(--muted); opacity: .6; }
+
+/* 每日 token 上限：进度条 + 百分比，≥90% 橙，跑满红（已被 24h 限制卡住） */
+.meter {
+  width: 56px; height: 6px; border-radius: 3px; background: var(--track);
+  overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 7px;
+}
+.meter-fill { width: var(--w, 0%); height: 100%; background: var(--accent); border-radius: 3px; }
+.meter.near .meter-fill { background: var(--warn); }
+.meter.full .meter-fill { background: var(--danger); }
+.meter-pct { font-variant-numeric: tabular-nums; }
+tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; }
 
 /* 置顶图钉：置顶时填充并高亮，未置顶时浅淡、组头悬停才显眼 */
 .pin-btn { width: 20px; height: 20px; flex: none; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; cursor: pointer; color: var(--muted); opacity: .35; transition: opacity .15s, color .15s; }

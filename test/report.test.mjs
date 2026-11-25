@@ -315,6 +315,39 @@ test("pins: pinned providers lead in pin order, group-internal order kept, summa
   assert.equal(report.summary.nearest.provider, "bb")
 })
 
+test("daily tokens: highest-used token window wins, non-token windows stay out", () => {
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("workbuddy", "dt@x.com", [
+        { name: "Credits", limit: 500, amount: 100, remaining: 80, unit: "credits" },
+        { name: "deepseek-v4.1-flash tokens (est.)", used: 78.79, remaining: 21.21, amount: 157584920, limit: 200000000, resetsAt: day(0, 20) },
+        { name: "glm-5.3-flash tokens", used: 30, remaining: 70, limit: 200000000 },
+      ]),
+      rec("none", "n@x.com", [{ name: "Credits", limit: 500, amount: 0, remaining: 100, unit: "credits" }]),
+    ],
+    now: NOW,
+  })
+  const byProv = Object.fromEntries(report.accounts.map((a) => [a.provider, a]))
+  // 多个模型窗口取已用最高的；resetsAt 带出重置时间
+  assert.equal(byProv.workbuddy.dailyTokens.used.toFixed(2), "78.79")
+  assert.equal(byProv.workbuddy.dailyTokens.window, "deepseek-v4.1-flash tokens (est.)")
+  assert.equal(byProv.workbuddy.dailyTokens.limit, 200000000)
+  // 没有 token 窗口的账号不装数据
+  assert.equal(byProv.none.dailyTokens ?? undefined, undefined)
+})
+
+test("daily tokens: used falls back to 100 - remaining when used is omitted", () => {
+  const report = buildExpiryReport({
+    quotaRecords: [rec("wb", "r@x.com", [
+      { name: "deepseek-v4.1-flash tokens", remaining: 0.09, limit: 200000000 },
+    ])],
+    now: NOW,
+  })
+  const dt = report.accounts[0].dailyTokens
+  assert.equal(dt.used.toFixed(2), "99.91") // 跑满（24h 限制）
+  assert.equal(dt.limit, 200000000)
+})
+
 test("pins: empty or absent pins keep the old order exactly", () => {
   const qrs = [
     rec("late", "b@example.com", [{ name: "积分余额", runsOutAt: day(10), runsOut: 5000, remaining: 80 }]),

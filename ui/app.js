@@ -18,6 +18,8 @@ const words = {
     nearest: "Nearest expiry",
     nearestShort: "soonest",
     todayUsed: "Used today",
+    tokensCol: "Day tokens",
+    tokensFull: "full",
     checkinDone: "Checked in",
     checkinUndone: "Not checked in",
     horizon: (n) => `Expiring in ${n} days`,
@@ -56,6 +58,8 @@ const words = {
     nearest: "最近到期",
     nearestShort: "最早",
     todayUsed: "今日已用",
+    tokensCol: "日 tokens",
+    tokensFull: "满",
     checkinDone: "今日已签",
     checkinUndone: "今日未签",
     horizon: (n) => `${n} 天内到期`,
@@ -164,6 +168,7 @@ function labels() {
   $("th-account").textContent = t.account;
   $("th-window").textContent = t.window;
   $("th-todayused").textContent = t.todayUsed;
+  $("th-tokens").textContent = t.tokensCol;
   $("th-total").textContent = t.totalLeft;
   $("th-runsout").textContent = t.runsout;
   $("th-remaining").textContent = t.remaining;
@@ -286,7 +291,7 @@ function render(now = Date.now()) {
     const groupRow = el("tr", "group-row");
     if ((report.pins || []).includes(group.provider)) groupRow.classList.add("pinned");
     const headCell = el("td");
-    headCell.colSpan = 7;
+    headCell.colSpan = 8;
     const headInner = el("div", "group-head");
     headInner.appendChild(el("span", "group-caret", collapsedGroups.has(group.provider) ? "▸" : "▾"));
     headInner.appendChild(el("span", "group-name", group.providerName || group.provider));
@@ -361,6 +366,24 @@ function render(now = Date.now()) {
     }
     row.appendChild(usedToday);
 
+    // 每日 token 上限：迷你进度条 + 百分比，跑满表示被 24h 限制卡住（99.95% 以上按满算）
+    const tokensCell = el("td", "num");
+    const dt = acc.dailyTokens;
+    if (dt) {
+      const full = Math.round(dt.used) >= 100;
+      const meter = el("div", "meter" + (full ? " full" : dt.used >= 90 ? " near" : ""));
+      meter.style.setProperty("--w", Math.min(100, dt.used) + "%");
+      meter.appendChild(el("div", "meter-fill"));
+      tokensCell.appendChild(meter);
+      tokensCell.appendChild(el("span", "meter-pct", full ? t.tokensFull : Math.round(dt.used) + "%"));
+      const reset = dt.resetsAt ? fmtTime(dt.resetsAt) : "";
+      tokensCell.title = `${(dt.amount ?? 0).toLocaleString(locale)} / ${dt.limit != null ? dt.limit.toLocaleString(locale) : "?"} tokens${reset ? " · " + reset + " " + (lang === "zh" ? "重置" : "reset") : ""}`;
+    } else {
+      tokensCell.textContent = t.none;
+      tokensCell.classList.add("muted");
+    }
+    row.appendChild(tokensCell);
+
     const total = el("td", "num");
     if (acc.total) {
       total.appendChild(el("span", "total-num", fmtAmount(acc.total.remaining)));
@@ -398,7 +421,7 @@ function render(now = Date.now()) {
 
     const detailRow = el("tr", "detail-row");
     const detailCell = el("td");
-    detailCell.colSpan = 7;
+    detailCell.colSpan = 8;
     const box = el("div", "detail");
     const table = el("table");
     const head = el("thead");

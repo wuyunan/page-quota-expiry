@@ -376,6 +376,10 @@ function render(now = Date.now()) {
       meter.appendChild(el("div", "meter-fill"));
       tokensCell.appendChild(meter);
       tokensCell.appendChild(el("span", "meter-pct", full ? t.tokensFull : Math.round(dt.used) + "%"));
+      // 接近满/已满才显示重置时刻：什么时候解除 24h 限制
+      if ((full || dt.used >= 90) && dt.resetsAt) {
+        tokensCell.appendChild(el("div", "cd-abs", `${fmtShortTime(dt.resetsAt)} ${lang === "zh" ? "重置" : "reset"}`));
+      }
       const reset = dt.resetsAt ? fmtTime(dt.resetsAt) : "";
       tokensCell.title = `${dt.window}\n${(dt.amount ?? 0).toLocaleString(locale)} / ${dt.limit != null ? dt.limit.toLocaleString(locale) : "?"} tokens${reset ? " · " + reset + " " + (lang === "zh" ? "重置" : "reset") : ""}`;
     } else {

@@ -377,7 +377,7 @@ function render(now = Date.now()) {
       tokensCell.appendChild(meter);
       tokensCell.appendChild(el("span", "meter-pct", full ? t.tokensFull : Math.round(dt.used) + "%"));
       const reset = dt.resetsAt ? fmtTime(dt.resetsAt) : "";
-      tokensCell.title = `${(dt.amount ?? 0).toLocaleString(locale)} / ${dt.limit != null ? dt.limit.toLocaleString(locale) : "?"} tokens${reset ? " · " + reset + " " + (lang === "zh" ? "重置" : "reset") : ""}`;
+      tokensCell.title = `${dt.window}\n${(dt.amount ?? 0).toLocaleString(locale)} / ${dt.limit != null ? dt.limit.toLocaleString(locale) : "?"} tokens${reset ? " · " + reset + " " + (lang === "zh" ? "重置" : "reset") : ""}`;
     } else {
       tokensCell.textContent = t.none;
       tokensCell.classList.add("muted");

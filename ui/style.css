@@ -158,7 +158,7 @@ td.num.muted { color: var(--muted); opacity: .6; }
 .meter-fill { width: var(--w, 0%); height: 100%; background: var(--accent); border-radius: 3px; }
 .meter.near .meter-fill { background: var(--warn); }
 .meter.full .meter-fill { background: var(--danger); }
-.meter-pct { font-variant-numeric: tabular-nums; }
+.meter-pct { font-variant-numeric: tabular-nums; display: inline-block; min-width: 32px; text-align: right; }
 tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; }
 
 /* 置顶图钉：置顶时填充并高亮，未置顶时浅淡、组头悬停才显眼 */

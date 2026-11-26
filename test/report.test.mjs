@@ -329,11 +329,19 @@ test("soonest: base Credits window's resetsAt outranks a later expiring pack, an
   assert.equal(acc.soonest.window, "Credits")
   assert.equal(acc.soonest.expiresAt, day(2)) // 用 resetsAt 当到期时刻，不再是空
   assert.equal(acc.soonest.remaining, 93.74)
-  // 到期窗口本身不损失，把别的窗口最大的那笔（10）补上
-  assert.equal(acc.soonest.runsOut, 10)
-  // 那笔 10 有自己的到期时间，别让它看起来像 Credits 的 11/30
-  assert.equal(acc.soonest.lossWindow, "Extra credits")
-  assert.equal(acc.soonest.lossExpiresAt, day(3))
+  // 将损失 = 套餐窗口重置清零的剩余量：500 - 31 = 469，不是奖励包的 10
+  assert.equal(acc.soonest.runsOut, 469)
+})
+
+test("soonest: a reward pack keeps the gateway's runsOut, not limit-minus-used", () => {
+  // 奖励池窗口里只有个别笔会过期（网关 runsOut=10），limit-已用 会把没过期的也算了
+  const report = buildExpiryReport({
+    quotaRecords: [rec("workbuddy", "hh@x.com", [
+      { name: "Extra credits", limit: 4775, amount: 741, remaining: 84.5, unit: "credits", runsOutAt: day(3), runsOut: 10 },
+    ])],
+    now: NOW,
+  })
+  assert.equal(report.accounts[0].soonest.runsOut, 10)
 })
 
 test("soonest: a token window's daily refresh is not an expiry", () => {

@@ -397,16 +397,7 @@ function render(now = Date.now()) {
     }
     row.appendChild(total);
 
-    const runsOut = el("td", "num");
-    if (acc.soonest && acc.soonest.runsOut != null) {
-      runsOut.appendChild(el("span", null, fmtAmount(acc.soonest.runsOut)));
-      if (acc.soonest.lossExpiresAt && acc.soonest.lossExpiresAt !== acc.soonest.expiresAt) {
-        runsOut.appendChild(el("div", "cd-abs", fmtShortTime(acc.soonest.lossExpiresAt)));
-        runsOut.title = `${acc.soonest.lossWindow || ""} ${fmtAmount(acc.soonest.runsOut)} ${acc.soonest.runsOutUnit || ""} · ${fmtShortTime(acc.soonest.lossExpiresAt)} ${lang === "zh" ? "过期" : "expires"}`;
-      }
-    } else {
-      runsOut.textContent = t.none;
-    }
+    const runsOut = el("td", "num", acc.soonest && acc.soonest.runsOut != null ? fmtAmount(acc.soonest.runsOut) : t.none);
     row.appendChild(runsOut);
 
     const rem = acc.soonest?.remaining;
@@ -451,7 +442,9 @@ function render(now = Date.now()) {
     for (const w of acc.windows || []) {
       const detail = el("tr");
       detail.appendChild(el("td", null, w.name));
-      const allowance = w.display || (w.limit != null && w.amount != null ? `${fmtAmount(w.amount)} / ${fmtAmount(w.limit)}` : t.none);
+      // 额度口径与 magpie 面板一致：显示剩余（limit - 已用）/ 总额，而不是已用 / 总额
+      const left = w.limit != null && w.amount != null ? Math.max(0, w.limit - w.amount) : null;
+      const allowance = left != null ? `${fmtAmount(left)} / ${fmtAmount(w.limit)}` : (w.display || t.none);
       detail.appendChild(el("td", "num", allowance));
       detail.appendChild(el("td", "num", w.remaining != null ? Number(w.remaining).toFixed(0) + "%" : t.none));
       detail.appendChild(el("td", "num", w.resetsAt ? fmtTime(w.resetsAt) : t.none));

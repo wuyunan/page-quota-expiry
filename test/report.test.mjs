@@ -331,6 +331,9 @@ test("soonest: base Credits window's resetsAt outranks a later expiring pack, an
   assert.equal(acc.soonest.remaining, 93.74)
   // 到期窗口本身不损失，把别的窗口最大的那笔（10）补上
   assert.equal(acc.soonest.runsOut, 10)
+  // 那笔 10 有自己的到期时间，别让它看起来像 Credits 的 11/30
+  assert.equal(acc.soonest.lossWindow, "Extra credits")
+  assert.equal(acc.soonest.lossExpiresAt, day(3))
 })
 
 test("soonest: a token window's daily refresh is not an expiry", () => {

@@ -397,7 +397,16 @@ function render(now = Date.now()) {
     }
     row.appendChild(total);
 
-    const runsOut = el("td", "num", acc.soonest && acc.soonest.runsOut != null ? fmtAmount(acc.soonest.runsOut) : t.none);
+    const runsOut = el("td", "num");
+    if (acc.soonest && acc.soonest.runsOut != null) {
+      runsOut.appendChild(el("span", null, fmtAmount(acc.soonest.runsOut)));
+      if (acc.soonest.lossExpiresAt && acc.soonest.lossExpiresAt !== acc.soonest.expiresAt) {
+        runsOut.appendChild(el("div", "cd-abs", fmtShortTime(acc.soonest.lossExpiresAt)));
+        runsOut.title = `${acc.soonest.lossWindow || ""} ${fmtAmount(acc.soonest.runsOut)} ${acc.soonest.runsOutUnit || ""} · ${fmtShortTime(acc.soonest.lossExpiresAt)} ${lang === "zh" ? "过期" : "expires"}`;
+      }
+    } else {
+      runsOut.textContent = t.none;
+    }
     row.appendChild(runsOut);
 
     const rem = acc.soonest?.remaining;

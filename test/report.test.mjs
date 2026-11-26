@@ -315,6 +315,34 @@ test("pins: pinned providers lead in pin order, group-internal order kept, summa
   assert.equal(report.summary.nearest.provider, "bb")
 })
 
+test("soonest: base Credits window's resetsAt outranks a later expiring pack, and its loss is not lost", () => {
+  // magpie 面板逐笔列到期：版本基础用量 500 到期 11/30（resetsAt），
+  // 平台奖励 10 积分到期 12/1（runsOutAt）——最早的是 500。
+  const report = buildExpiryReport({
+    quotaRecords: [rec("workbuddy", "ff@x.com", [
+      { name: "Credits", limit: 500, amount: 31, remaining: 93.74, unit: "credits", resetsAt: day(2) },
+      { name: "Extra credits", limit: 4775, amount: 741, remaining: 84.5, unit: "credits", runsOutAt: day(3), runsOut: 10 },
+    ])],
+    now: NOW,
+  })
+  const acc = report.accounts[0]
+  assert.equal(acc.soonest.window, "Credits")
+  assert.equal(acc.soonest.expiresAt, day(2)) // 用 resetsAt 当到期时刻，不再是空
+  assert.equal(acc.soonest.remaining, 93.74)
+  // 到期窗口本身不损失，把别的窗口最大的那笔（10）补上
+  assert.equal(acc.soonest.runsOut, 10)
+})
+
+test("soonest: a token window's daily refresh is not an expiry", () => {
+  const report = buildExpiryReport({
+    quotaRecords: [rec("wb", "t@x.com", [
+      { name: "deepseek-v4.1-flash tokens (est.)", limit: 200000000, amount: 124722333, resetsAt: day(0, 1) },
+    ])],
+    now: NOW,
+  })
+  assert.equal(report.accounts[0].soonest ?? undefined, undefined)
+})
+
 test("daily tokens: highest-used token window wins, non-token windows stay out", () => {
   const report = buildExpiryReport({
     quotaRecords: [

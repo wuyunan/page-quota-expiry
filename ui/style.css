@@ -127,6 +127,11 @@ tr.muted-row td { color: var(--muted); }
 .cd-abs { color: var(--muted); font-size: 11px; margin-top: 3px; white-space: nowrap; }
 /* 单行模式：藏倒计时和 tokens 重置的小字，每行只留 badge/数字，行更矮。 */
 .single .cd-abs { display: none; }
+/* 单行模式：号码、plan、签到、名字并排一行；行高瓶颈本在账号列的两行结构上。 */
+.single td.col-model { display: flex; align-items: center; gap: 8px; min-width: 240px; }
+.single td.col-model .account { flex: 1; min-width: 0; }
+.single td.col-model .account-status,
+.single td.col-model .account-sub { margin-top: 0; padding-left: 0; flex: none; }
 
 tr.detail-row > td { background: color-mix(in srgb, var(--accent-soft) 32%, transparent); padding: 0 14px 12px; }
 tr.group-row > td { background: var(--track); padding: 0 14px; cursor: pointer; user-select: none; }

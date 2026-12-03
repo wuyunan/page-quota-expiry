@@ -24,7 +24,6 @@ const words = {
     twoLines: "Double",
     connecting: "Connecting to the service…",
     nearest: "Nearest expiry",
-    nearestShort: "soonest",
     todayUsed: "Used today",
     tokensCol: "Day tokens",
     tokensFull: "full",
@@ -35,7 +34,6 @@ const words = {
     packsCount: (n) => `${n} ${n === 1 ? "pack" : "packs"}`,
     loss: (n) => `Would be lost in ${n} days`,
     account: "Account",
-    window: "Window",
     totalLeft: "Total left",
     runsout: "Would lose",
     remaining: "Left",
@@ -66,7 +64,6 @@ const words = {
     twoLines: "双行",
     connecting: "正在连接服务…",
     nearest: "最近到期",
-    nearestShort: "最早",
     todayUsed: "今日已用",
     tokensCol: "日 tokens",
     tokensFull: "满",
@@ -77,7 +74,6 @@ const words = {
     packsCount: (n) => `${n} 笔积分`,
     loss: (n) => `${n} 天内将损失`,
     account: "账号",
-    window: "窗口",
     totalLeft: "总剩余",
     runsout: "将损失",
     remaining: "剩余",
@@ -177,7 +173,6 @@ function labels() {
   $("refresh").textContent = t.refresh;
   applyDensity();
   $("th-account").textContent = t.account;
-  $("th-window").textContent = t.window;
   $("th-todayused").textContent = t.todayUsed;
   $("th-tokens").textContent = t.tokensCol;
   $("th-total").textContent = t.totalLeft;
@@ -310,7 +305,6 @@ function render(now = Date.now()) {
     groupRow.appendChild(headName);
 
     const first = group.accounts.find((a) => a.soonest) || null;
-    groupRow.appendChild(el("td", "group-meta", first ? `${group.accounts.length} · ` + t.nearestShort : t.noExpiry));
 
     const todaySum = group.accounts.reduce(
       (s, a) => s + (a.todayUsed && Number.isFinite(a.todayUsed.credits) ? a.todayUsed.credits : 0),
@@ -371,8 +365,6 @@ function render(now = Date.now()) {
     }
     row.appendChild(cell);
 
-    row.appendChild(el("td", null, acc.soonest ? acc.soonest.window : t.noExpiry));
-
     const usedToday = el("td", "num");
     if (acc.todayUsed && Number.isFinite(acc.todayUsed.credits)) {
       const unit = acc.todayUsed.unit ? " " + acc.todayUsed.unit : "";
@@ -425,7 +417,10 @@ function render(now = Date.now()) {
     const ms = expiresMsOf(acc.soonest, now);
     const cd = el("td", "num");
     if (ms != null) {
-      cd.appendChild(el("span", "badge " + badgeClass(ms), fmtCountdown(ms)));
+      // 窗口名不再单独占一列，放进倒计时 badge 的悬停提示
+      const badge = el("span", "badge " + badgeClass(ms), fmtCountdown(ms));
+      if (acc.soonest.window) badge.title = acc.soonest.window;
+      cd.appendChild(badge);
       const abs = el("div", "cd-abs", fmtShortTime(acc.soonest.expiresAt));
       cd.appendChild(abs);
     } else {
@@ -444,7 +439,7 @@ function render(now = Date.now()) {
 
     const detailRow = el("tr", "detail-row");
     const detailCell = el("td");
-    detailCell.colSpan = 8;
+    detailCell.colSpan = 7;
     const box = el("div", "detail");
     const table = el("table");
     const head = el("thead");

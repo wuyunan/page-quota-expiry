@@ -111,7 +111,6 @@ button:disabled { opacity: .55; cursor: default; }
 }
 .grid th.num, .grid td.num { text-align: right; }
 .grid td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.grid td:nth-child(2) { white-space: nowrap; } /* 窗口名不折行 */
 .grid tbody tr.model-row { cursor: pointer; }
 .grid tbody tr.model-row:hover { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
 .grid tbody tr:last-child td { border-bottom: none; }

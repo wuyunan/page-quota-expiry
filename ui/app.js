@@ -306,9 +306,6 @@ function render(now = Date.now()) {
     const headInner = el("div", "group-head");
     headInner.appendChild(el("span", "group-caret", collapsedGroups.has(group.provider) ? "▸" : "▾"));
     headInner.appendChild(el("span", "group-name", group.providerName || group.provider));
-    if (group.providerName && group.providerName !== group.provider) {
-      headInner.appendChild(el("span", "group-meta", group.provider));
-    }
     headName.appendChild(headInner);
     groupRow.appendChild(headName);
 
@@ -361,7 +358,6 @@ function render(now = Date.now()) {
     name.appendChild(dot);
     const primary = el("span", "nm", acc.alias || acc.user || acc.provider);
     name.appendChild(primary);
-    if (acc.plan) name.appendChild(el("span", "plan-chip", acc.plan));
     cell.appendChild(name);
 
     const status = el("div", "account-status");

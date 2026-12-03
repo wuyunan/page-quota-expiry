@@ -269,6 +269,43 @@ func setPins(dataPath string, keys []string) (bool, error) {
 	return true, nil
 }
 
+// ---- 界面偏好（单行/双行） ---------------------------------------------------
+
+// 桌面版的行密度存 LocalAppData\magpie-expiry\prefs.json，与置顶同目录。
+func prefsFile(dataPath string) string { return filepath.Join(dataPath, "prefs.json") }
+
+type prefs struct {
+	Single bool `json:"single"`
+}
+
+func getPrefs(dataPath string) prefs {
+	var p prefs
+	b, err := os.ReadFile(prefsFile(dataPath))
+	if err != nil || !json.Valid(b) {
+		return p
+	}
+	_ = json.Unmarshal(b, &p)
+	return p
+}
+
+func setPrefs(dataPath string, single bool) (bool, error) {
+	if err := os.MkdirAll(dataPath, 0o755); err != nil {
+		return false, err
+	}
+	b, err := json.MarshalIndent(prefs{Single: single}, "", "  ")
+	if err != nil {
+		return false, err
+	}
+	tmp := prefsFile(dataPath) + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
+		return false, err
+	}
+	if err := os.Rename(tmp, prefsFile(dataPath)); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // ---- 窗口 --------------------------------------------------------------------
 
 func alert(title, text string) {
@@ -346,6 +383,15 @@ func main() {
 		return
 	}
 	if err := w.Bind("hostSetPins", func(keys []string) (bool, error) { return setPins(dataPath, keys) }); err != nil {
+		alert("积分到期", "宿主绑定失败："+err.Error())
+		return
+	}
+	// 行密度：hostPrefs() 读，hostSetPrefs(single) 写。
+	if err := w.Bind("hostPrefs", func() prefs { return getPrefs(dataPath) }); err != nil {
+		alert("积分到期", "宿主绑定失败："+err.Error())
+		return
+	}
+	if err := w.Bind("hostSetPrefs", func(single bool) (bool, error) { return setPrefs(dataPath, single) }); err != nil {
 		alert("积分到期", "宿主绑定失败："+err.Error())
 		return
 	}

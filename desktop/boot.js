@@ -21,3 +21,17 @@ window.__setPins = async (keys) => {
     await window.hostSetPins(Array.isArray(keys) ? keys : []);
   } catch {}
 };
+// 行密度：宿主读写 LocalAppData\magpie-expiry\prefs.json。
+window.__getPrefs = async () => {
+  try {
+    const p = await window.hostPrefs();
+    return p && typeof p.single === "boolean" ? p : null;
+  } catch {
+    return null;
+  }
+};
+window.__setPrefs = async (single) => {
+  try {
+    await window.hostSetPrefs(!!single);
+  } catch {}
+};

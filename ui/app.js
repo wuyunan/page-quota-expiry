@@ -8,11 +8,12 @@ const KEY = document.querySelector('meta[name="magpie-expiry-key"]')?.content ||
 const expanded = new Set();
 const collapsedGroups = new Set();
 // 行密度：单行藏倒计时下方的小字（到期时刻 / tokens 重置），行更矮。
-// localStorage 在桌面 WebView2（受限 origin）里可能直接抛错，包一层保住整个脚本。
+// 正式存储是宿主的 prefs.json（桌面版 LocalAppData，插件版 magpie 配置目录）；
+// localStorage 只是浏览器直开时的即时兜底（WebView2 里可能直接抛错）。
 let singleLine = false;
+const singleForced = query.get("single") === "1"; // ?single=1 只固定本次视图，不写盘
 try { singleLine = localStorage.getItem("qe-single-line") === "1"; } catch {}
-// ?single=1 只固定本次视图，不写 localStorage。
-if (query.get("single") === "1") singleLine = true;
+if (singleForced) singleLine = true;
 
 const words = {
   en: {
@@ -536,6 +537,33 @@ async function load(force, attempt = 0) {
 }
 
 labels();
+// 读宿主偏好：桌面版走 __getPrefs，插件版走 /api/prefs。
+async function loadPrefsFromHost() {
+  if (singleForced) return;
+  try {
+    if (window.__getPrefs) {
+      const p = await window.__getPrefs();
+      if (p && typeof p.single === "boolean") { singleLine = p.single; applyDensity(); }
+      return;
+    }
+    const headers = { "x-magpie-expiry-key": KEY };
+    let res = await fetch("api/prefs", { headers });
+    if (res.status === 404) res = await fetch("/api/prefs", { headers });
+    if (!res.ok) return;
+    const p = await res.json();
+    if (typeof p.single === "boolean") { singleLine = p.single; applyDensity(); }
+  } catch {}
+}
+// 存宿主偏好；localStorage 顺带写一份，浏览器直开也能记住。
+async function savePrefs(single) {
+  try { localStorage.setItem("qe-single-line", single ? "1" : "0"); } catch {}
+  try {
+    if (window.__setPrefs) return await window.__setPrefs(single);
+    const init = { method: "POST", headers: { "x-magpie-expiry-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ single }) };
+    let res = await fetch("api/prefs", init);
+    if (res.status === 404) res = await fetch("/api/prefs", init);
+  } catch {}
+}
 // 单行/双行切换：单行藏小字，行更矮；记住选择。分段控件，当前项高亮。
 function applyDensity() {
   document.querySelector(".table-wrap").classList.toggle("single", singleLine);
@@ -551,10 +579,11 @@ $("density").addEventListener("click", (ev) => {
   const next = mode === "single";
   if (next === singleLine) return;
   singleLine = next;
-  try { localStorage.setItem("qe-single-line", singleLine ? "1" : "0"); } catch {}
+  if (!singleForced) savePrefs(singleLine);
   applyDensity();
 });
 applyDensity();
+loadPrefsFromHost();
 $("refresh").addEventListener("click", () => load(true));
 load(false);
 // 每 30 秒用本地时间重算倒计时（不动数据）；每 5 分钟拉一次新数据。

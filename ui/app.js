@@ -175,9 +175,7 @@ function labels() {
   $("heading").textContent = t.heading;
   $("subheading").textContent = t.sub;
   $("refresh").textContent = t.refresh;
-  const density = $("density");
-  density.textContent = singleLine ? t.oneLine : t.twoLines;
-  density.title = singleLine ? t.twoLines : t.oneLine;
+  applyDensity();
   $("th-account").textContent = t.account;
   $("th-window").textContent = t.window;
   $("th-todayused").textContent = t.todayUsed;
@@ -535,14 +533,21 @@ async function load(force, attempt = 0) {
 }
 
 labels();
-// 单行/双行切换：单行藏小字，行更矮；记住选择。
+// 单行/双行切换：单行藏小字，行更矮；记住选择。分段控件，当前项高亮。
 function applyDensity() {
   document.querySelector(".table-wrap").classList.toggle("single", singleLine);
-  const density = $("density");
-  density.textContent = singleLine ? t.oneLine : t.twoLines;
+  for (const b of $("density").querySelectorAll("button")) {
+    const isSingle = b.dataset.mode === "single";
+    b.textContent = isSingle ? t.oneLine : t.twoLines;
+    b.classList.toggle("on", isSingle === singleLine);
+  }
 }
-$("density").addEventListener("click", () => {
-  singleLine = !singleLine;
+$("density").addEventListener("click", (ev) => {
+  const mode = ev.target.closest("button")?.dataset.mode;
+  if (!mode) return;
+  const next = mode === "single";
+  if (next === singleLine) return;
+  singleLine = next;
   try { localStorage.setItem("qe-single-line", singleLine ? "1" : "0"); } catch {}
   applyDensity();
 });

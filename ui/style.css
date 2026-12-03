@@ -73,12 +73,16 @@ button:hover { border-color: var(--accent); }
 button:active { transform: translateY(1px); }
 button:disabled { opacity: .55; cursor: default; }
 
-/* 单行|双行分段控件：两枚按钮拼成一体，当前项高亮。 */
-.seg { display: inline-flex; flex: none; }
-.seg button { border-radius: 0; font-size: 12px; padding: 6px 12px; }
-.seg button:first-child { border-radius: 8px 0 0 8px; }
-.seg button:last-child { border-radius: 0 8px 8px 0; border-left: none; }
-.seg button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); pointer-events: none; }
+/* 单行|双行分段控件：外层一个整体边框，选项嵌在里面，当前项底色高亮。 */
+.seg {
+  display: inline-flex; flex: none; gap: 2px; padding: 2px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 9px;
+}
+.seg button {
+  border: none; background: transparent; border-radius: 6px;
+  font-size: 12px; padding: 4px 12px;
+}
+.seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; pointer-events: none; }
 
 /* 概览压成一行：省掉三张卡的高度，列表能多显示几行。 */
 .stats {

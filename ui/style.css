@@ -145,9 +145,12 @@ tr.muted-row td { color: var(--muted); }
 .single td.col-model .account-sub { margin-top: 0; padding-left: 0; flex: none; }
 
 tr.detail-row > td { background: color-mix(in srgb, var(--accent-soft) 32%, transparent); padding: 0 14px 12px; }
-tr.group-row > td { background: var(--track); padding: 0 14px; cursor: pointer; user-select: none; }
+/* 组头按列排布：与明细行同列对齐，数字列右对齐 */
+tr.group-row > td { background: var(--track); padding: 9px 14px; cursor: pointer; user-select: none; vertical-align: middle; }
 tr.group-row:hover > td { background: color-mix(in srgb, var(--accent-soft) 55%, var(--track)); }
-.group-head { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+tr.group-row > td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.group-cd { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.group-head { display: flex; align-items: center; gap: 10px; }
 .group-caret { color: var(--muted); font-size: 11px; width: 10px; flex: none; }
 .group-name { font-weight: 600; font-size: 12.5px; }
 .group-meta { color: var(--muted); font-size: 11.5px; }

@@ -299,37 +299,49 @@ function render(now = Date.now()) {
   }
 
   for (const group of groups) {
+    // 组头按列排布：各段落进与明细行相同的列，左右对齐跟着表走
     const groupRow = el("tr", "group-row");
     if ((report.pins || []).includes(group.provider)) groupRow.classList.add("pinned");
-    const headCell = el("td");
-    headCell.colSpan = 8;
+    const headName = el("td", "group-cell-name");
     const headInner = el("div", "group-head");
     headInner.appendChild(el("span", "group-caret", collapsedGroups.has(group.provider) ? "▸" : "▾"));
     headInner.appendChild(el("span", "group-name", group.providerName || group.provider));
     if (group.providerName && group.providerName !== group.provider) {
       headInner.appendChild(el("span", "group-meta", group.provider));
     }
-    headInner.appendChild(el("span", "group-meta", `${group.accounts.length} · ` + t.nearestShort));
+    headName.appendChild(headInner);
+    groupRow.appendChild(headName);
+
+    const first = group.accounts.find((a) => a.soonest) || null;
+    groupRow.appendChild(el("td", "group-meta", first ? `${group.accounts.length} · ` + t.nearestShort : t.noExpiry));
+
     const todaySum = group.accounts.reduce(
       (s, a) => s + (a.todayUsed && Number.isFinite(a.todayUsed.credits) ? a.todayUsed.credits : 0),
       0,
     );
-    if (todaySum > 0) {
-      headInner.appendChild(el("span", "group-meta", `${t.todayUsed} ${fmtAmount(todaySum)}`));
-    }
-    const first = group.accounts.find((a) => a.soonest) || null;
-    if (first) {
-      const ms = expiresMsOf(first.soonest, now);
-      headInner.appendChild(el("span", "badge " + badgeClass(ms), fmtCountdown(ms)));
-      if (first.soonest.runsOut != null) {
-        headInner.appendChild(el("span", "group-meta", `${t.runsout} ${fmtAmount(first.soonest.runsOut)}`));
-      }
-    } else {
-      headInner.appendChild(el("span", "group-meta", t.noExpiry));
-    }
-    headInner.appendChild(pinButton(group.provider, (report.pins || []).includes(group.provider)));
-    headCell.appendChild(headInner);
-    groupRow.appendChild(headCell);
+    const todayCell = el("td", "num");
+    if (todaySum > 0) todayCell.textContent = fmtAmount(todaySum);
+    else { todayCell.textContent = "—"; todayCell.classList.add("muted"); }
+    groupRow.appendChild(todayCell);
+
+    groupRow.appendChild(el("td", "num")); // 日 tokens：组级无单一含义，留空
+
+    groupRow.appendChild(el("td", "num")); // 总剩余：同上
+
+    const lossCell = el("td", "num");
+    if (first && first.soonest.runsOut != null) lossCell.textContent = fmtAmount(first.soonest.runsOut);
+    else { lossCell.textContent = "—"; lossCell.classList.add("muted"); }
+    groupRow.appendChild(lossCell);
+
+    groupRow.appendChild(el("td", "num")); // 剩余
+
+    const cdCell = el("td", "num");
+    const cdInner = el("div", "group-cd");
+    if (first) cdInner.appendChild(el("span", "badge " + badgeClass(expiresMsOf(first.soonest, now)), fmtCountdown(expiresMsOf(first.soonest, now))));
+    cdInner.appendChild(pinButton(group.provider, (report.pins || []).includes(group.provider)));
+    cdCell.appendChild(cdInner);
+    groupRow.appendChild(cdCell);
+
     groupRow.addEventListener("click", () => {
       if (collapsedGroups.has(group.provider)) collapsedGroups.delete(group.provider);
       else collapsedGroups.add(group.provider);

@@ -8,7 +8,9 @@ const KEY = document.querySelector('meta[name="magpie-expiry-key"]')?.content ||
 const expanded = new Set();
 const collapsedGroups = new Set();
 // 行密度：单行藏倒计时下方的小字（到期时刻 / tokens 重置），行更矮。
-let singleLine = localStorage.getItem("qe-single-line") === "1";
+// localStorage 在桌面 WebView2（受限 origin）里可能直接抛错，包一层保住整个脚本。
+let singleLine = false;
+try { singleLine = localStorage.getItem("qe-single-line") === "1"; } catch {}
 // ?single=1 只固定本次视图，不写 localStorage。
 if (query.get("single") === "1") singleLine = true;
 
@@ -541,7 +543,7 @@ function applyDensity() {
 }
 $("density").addEventListener("click", () => {
   singleLine = !singleLine;
-  localStorage.setItem("qe-single-line", singleLine ? "1" : "0");
+  try { localStorage.setItem("qe-single-line", singleLine ? "1" : "0"); } catch {}
   applyDensity();
 });
 applyDensity();

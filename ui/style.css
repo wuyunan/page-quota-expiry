@@ -125,6 +125,8 @@ tr.muted-row td { color: var(--muted); }
 .badge.later { background: var(--track); color: var(--muted); }
 .badge.over { background: var(--danger-soft); color: var(--danger); }
 .cd-abs { color: var(--muted); font-size: 11px; margin-top: 3px; white-space: nowrap; }
+/* 单行模式：藏倒计时和 tokens 重置的小字，每行只留 badge/数字，行更矮。 */
+.single .cd-abs { display: none; }
 
 tr.detail-row > td { background: color-mix(in srgb, var(--accent-soft) 32%, transparent); padding: 0 14px 12px; }
 tr.group-row > td { background: var(--track); padding: 0 14px; cursor: pointer; user-select: none; }

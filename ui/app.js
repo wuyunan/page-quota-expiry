@@ -7,6 +7,10 @@ if (theme === "dark" || theme === "light") document.documentElement.dataset.them
 const KEY = document.querySelector('meta[name="magpie-expiry-key"]')?.content || "";
 const expanded = new Set();
 const collapsedGroups = new Set();
+// 行密度：单行藏倒计时下方的小字（到期时刻 / tokens 重置），行更矮。
+let singleLine = localStorage.getItem("qe-single-line") === "1";
+// ?single=1 只固定本次视图，不写 localStorage。
+if (query.get("single") === "1") singleLine = true;
 
 const words = {
   en: {
@@ -14,6 +18,8 @@ const words = {
     sub: "Each account's soonest credit expiry, what it would lose and what remains — spend those first",
     refresh: "Refresh",
     refreshing: "Refreshing…",
+    oneLine: "Single",
+    twoLines: "Double",
     connecting: "Connecting to the service…",
     nearest: "Nearest expiry",
     nearestShort: "soonest",
@@ -54,6 +60,8 @@ const words = {
     sub: "每个账号最近一笔积分什么时候到期、会损失多少、还剩多少——先把快过期的用掉",
     refresh: "刷新",
     refreshing: "刷新中…",
+    oneLine: "单行",
+    twoLines: "双行",
     connecting: "正在连接服务…",
     nearest: "最近到期",
     nearestShort: "最早",
@@ -165,6 +173,9 @@ function labels() {
   $("heading").textContent = t.heading;
   $("subheading").textContent = t.sub;
   $("refresh").textContent = t.refresh;
+  const density = $("density");
+  density.textContent = singleLine ? t.oneLine : t.twoLines;
+  density.title = singleLine ? t.twoLines : t.oneLine;
   $("th-account").textContent = t.account;
   $("th-window").textContent = t.window;
   $("th-todayused").textContent = t.todayUsed;
@@ -522,6 +533,18 @@ async function load(force, attempt = 0) {
 }
 
 labels();
+// 单行/双行切换：单行藏小字，行更矮；记住选择。
+function applyDensity() {
+  document.querySelector(".table-wrap").classList.toggle("single", singleLine);
+  const density = $("density");
+  density.textContent = singleLine ? t.oneLine : t.twoLines;
+}
+$("density").addEventListener("click", () => {
+  singleLine = !singleLine;
+  localStorage.setItem("qe-single-line", singleLine ? "1" : "0");
+  applyDensity();
+});
+applyDensity();
 $("refresh").addEventListener("click", () => load(true));
 load(false);
 // 每 30 秒用本地时间重算倒计时（不动数据）；每 5 分钟拉一次新数据。

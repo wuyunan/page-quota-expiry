@@ -189,3 +189,64 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
 .pin-btn.pinned { opacity: 1; color: var(--accent); }
 .pin-btn.pinned svg path { fill: currentColor; }
 .pin-btn svg { width: 13px; height: 13px; }
+
+/* ---- 供应商 tab ---------------------------------------------------------- */
+.tabs {
+  flex: none; display: flex; gap: 2px; margin: -2px 0 10px;
+  overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line);
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  border: none; background: transparent; color: var(--muted);
+  padding: 6px 10px 8px; font-size: 12.5px; cursor: pointer;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.tab:hover { color: var(--fg); }
+.tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.tab-count {
+  font-size: 10.5px; color: var(--muted); background: var(--track);
+  border-radius: 999px; padding: 0 5px; font-variant-numeric: tabular-nums;
+}
+.tab.on .tab-count { color: var(--accent); background: var(--accent-soft); }
+
+/* 窄窗账号格下的一行摘要：默认隐藏，≤560px 显示；剩余在 ≤420px 并入 */
+.row-sub { display: none; color: var(--muted); font-size: 11.5px; gap: 8px; }
+.row-sub .rs-rem { display: none; }
+.row-sub .rs-full { color: var(--danger); font-weight: 600; }
+
+/* ---- 窄窗断点 ------------------------------------------------------------ */
+@media (max-width: 720px) {
+  .wrap { padding: 18px 14px 12px; }
+  .title .sub { display: none; }
+  .col-model { min-width: 160px; }
+  .single td.col-model { min-width: 160px; }
+}
+
+@media (max-width: 560px) {
+  .grid th.col-today, .grid td.col-today,
+  .grid th.col-tokens, .grid td.col-tokens,
+  .grid th.col-total, .grid td.col-total,
+  .grid th.col-loss, .grid td.col-loss { display: none; }
+  .seg { display: none; }
+  .stat-horizon { display: none; }
+  .grid td, .grid th { padding: 9px 10px; }
+  .stats { gap: 10px; padding: 7px 10px; }
+  .stats .stat + .stat { padding-left: 10px; }
+  .title h1 { font-size: 17px; }
+  .actions { gap: 8px; }
+  .stamp { display: none; }
+  /* 号码与名字并排一行，摘要另起一行占满宽度 */
+  td.col-model { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+  td.col-model .account { flex: 0 0 auto; }
+  td.col-model .account-sub, td.col-model .account-status { margin-top: 0; padding-left: 0; }
+  .row-sub { display: flex; flex-basis: 100%; margin-top: 3px; }
+}
+
+@media (max-width: 420px) {
+  .wrap { padding: 14px 10px 10px; }
+  .stat-nearest .stat-note { display: none; }
+  .grid th.col-rem, .grid td.col-rem { display: none; }
+  .row-sub .rs-rem { display: inline; }
+  .tab { padding: 6px 8px 8px; }
+}

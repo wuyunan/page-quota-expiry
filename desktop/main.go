@@ -275,7 +275,8 @@ func setPins(dataPath string, keys []string) (bool, error) {
 func prefsFile(dataPath string) string { return filepath.Join(dataPath, "prefs.json") }
 
 type prefs struct {
-	Single bool `json:"single"`
+	Single   bool   `json:"single"`
+	Provider string `json:"provider"`
 }
 
 func getPrefs(dataPath string) prefs {
@@ -288,11 +289,11 @@ func getPrefs(dataPath string) prefs {
 	return p
 }
 
-func setPrefs(dataPath string, single bool) (bool, error) {
+func setPrefs(dataPath string, single bool, provider string) (bool, error) {
 	if err := os.MkdirAll(dataPath, 0o755); err != nil {
 		return false, err
 	}
-	b, err := json.MarshalIndent(prefs{Single: single}, "", "  ")
+	b, err := json.MarshalIndent(prefs{Single: single, Provider: provider}, "", "  ")
 	if err != nil {
 		return false, err
 	}
@@ -304,6 +305,55 @@ func setPrefs(dataPath string, single bool) (bool, error) {
 		return false, err
 	}
 	return true, nil
+}
+
+// ---- 最小窗口尺寸 -----------------------------------------------------------
+
+// WM_GETMINMAXINFO 的 lParam 结构：前 4 组各 2 个 LONG，最后一组是最大跟踪尺寸。
+type minmaxInfo struct {
+	Reserved    [2]int32
+	MaxSize     [2]int32
+	MaxPosition [2]int32
+	MinTrack    [2]int32
+	MaxTrack    [2]int32
+}
+
+var (
+	user32                = syscall.NewLazyDLL("user32.dll")
+	procSetWindowLongPtrW = user32.NewProc("SetWindowLongPtrW")
+	procCallWindowProcW   = user32.NewProc("CallWindowProcW")
+	// 子类化回调必须常驻：被 Go 回收后窗口消息会打到已释放的函数地址。
+	keepAliveCallbacks []uintptr
+)
+
+const (
+	gwlpWndProc     = ^uintptr(3) // GWLP_WNDPROC = -4
+	wmGetMinMaxInfo = 0x0024
+)
+
+// limitMinSize 给窗口挂一个 WndProc，拦截 WM_GETMINMAXINFO 抬高最小缩放尺寸，
+// 其余消息原样转给原窗口过程（WebView2 自己的处理不受影响）。
+func limitMinSize(hwnd unsafe.Pointer, minW, minH int32) {
+	if hwnd == nil {
+		return
+	}
+	var orig uintptr
+	cb := syscall.NewCallback(func(h, msg, wp, lp uintptr) uintptr {
+		if msg == wmGetMinMaxInfo && lp != 0 {
+			mi := (*minmaxInfo)(unsafe.Pointer(lp))
+			if mi.MinTrack[0] < minW {
+				mi.MinTrack[0] = minW
+			}
+			if mi.MinTrack[1] < minH {
+				mi.MinTrack[1] = minH
+			}
+		}
+		r, _, _ := procCallWindowProcW.Call(orig, h, msg, wp, lp)
+		return r
+	})
+	keepAliveCallbacks = append(keepAliveCallbacks, cb)
+	prev, _, _ := procSetWindowLongPtrW.Call(uintptr(hwnd), gwlpWndProc, cb)
+	orig = prev
 }
 
 // ---- 窗口 --------------------------------------------------------------------
@@ -373,6 +423,9 @@ func main() {
 	}
 	defer w.Destroy()
 
+	// 窄到 360×420 以下紧凑布局就没有意义了，拦住继续缩小。
+	limitMinSize(w.Window(), 360, 420)
+
 	if err := w.Bind("host", getData); err != nil {
 		alert("积分到期", "宿主绑定失败："+err.Error())
 		return
@@ -391,7 +444,7 @@ func main() {
 		alert("积分到期", "宿主绑定失败："+err.Error())
 		return
 	}
-	if err := w.Bind("hostSetPrefs", func(single bool) (bool, error) { return setPrefs(dataPath, single) }); err != nil {
+	if err := w.Bind("hostSetPrefs", func(single bool, provider string) (bool, error) { return setPrefs(dataPath, single, provider) }); err != nil {
 		alert("积分到期", "宿主绑定失败："+err.Error())
 		return
 	}

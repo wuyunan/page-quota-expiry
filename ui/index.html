@@ -24,33 +24,35 @@
   </header>
 
   <section class="stats">
-    <div class="stat">
+    <div class="stat stat-nearest">
       <span class="stat-label" id="label-nearest"></span>
       <span class="stat-value" id="nearest">—</span>
       <span class="stat-note" id="nearest-note"></span>
     </div>
-    <div class="stat">
+    <div class="stat stat-horizon">
       <span class="stat-label" id="label-horizon"></span>
       <span class="stat-value" id="horizon">—</span>
       <span class="stat-note" id="horizon-note"></span>
     </div>
-    <div class="stat">
+    <div class="stat stat-loss">
       <span class="stat-label" id="label-loss"></span>
       <span class="stat-value" id="loss">—</span>
     </div>
   </section>
+
+  <nav class="tabs" id="provider-tabs" aria-label="providers"></nav>
 
   <section class="table-wrap">
     <table class="grid">
       <thead>
         <tr>
           <th class="col-model" id="th-account"></th>
-          <th class="num" id="th-todayused"></th>
-          <th class="num" id="th-tokens"></th>
-          <th class="num" id="th-total"></th>
-          <th class="num" id="th-runsout"></th>
-          <th class="num" id="th-remaining"></th>
-          <th class="num" id="th-countdown"></th>
+          <th class="num col-today" id="th-todayused"></th>
+          <th class="num col-tokens" id="th-tokens"></th>
+          <th class="num col-total" id="th-total"></th>
+          <th class="num col-loss" id="th-runsout"></th>
+          <th class="num col-rem" id="th-remaining"></th>
+          <th class="num col-cd" id="th-countdown"></th>
         </tr>
       </thead>
       <tbody id="rows"></tbody>

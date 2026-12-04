@@ -30,8 +30,8 @@ window.__getPrefs = async () => {
     return null;
   }
 };
-window.__setPrefs = async (single) => {
+window.__setPrefs = async (single, provider) => {
   try {
-    await window.hostSetPrefs(!!single);
+    await window.hostSetPrefs(!!single, String(provider || ""));
   } catch {}
 };

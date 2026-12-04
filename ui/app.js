@@ -7,6 +7,8 @@ if (theme === "dark" || theme === "light") document.documentElement.dataset.them
 const KEY = document.querySelector('meta[name="magpie-expiry-key"]')?.content || "";
 const expanded = new Set();
 const collapsedGroups = new Set();
+// 供应商 tab：空串=全部；其余为 provider id。选中项随 prefs.json 持久化。
+let activeProvider = "";
 // 行密度：单行藏倒计时下方的小字（到期时刻 / tokens 重置），行更矮。
 // 正式存储是宿主的 prefs.json（桌面版 LocalAppData，插件版 magpie 配置目录）；
 // localStorage 只是浏览器直开时的即时兜底（WebView2 里可能直接抛错）。
@@ -23,11 +25,15 @@ const words = {
     refreshing: "Refreshing…",
     oneLine: "Single",
     twoLines: "Double",
+    allProviders: "All",
     connecting: "Connecting to the service…",
     nearest: "Nearest expiry",
     todayUsed: "Used today",
     tokensCol: "Day tokens",
     tokensFull: "full",
+    subLoss: "lose",
+    subDay: "day",
+    subLeft: "left",
     checkinDone: "Checked in",
     checkinUndone: "Not checked in",
     horizon: (n) => `Expiring in ${n} days`,
@@ -63,11 +69,15 @@ const words = {
     refreshing: "刷新中…",
     oneLine: "单行",
     twoLines: "双行",
+    allProviders: "全部",
     connecting: "正在连接服务…",
     nearest: "最近到期",
     todayUsed: "今日已用",
     tokensCol: "日 tokens",
     tokensFull: "满",
+    subLoss: "损",
+    subDay: "日",
+    subLeft: "余",
     checkinDone: "今日已签",
     checkinUndone: "今日未签",
     horizon: (n) => `${n} 天内到期`,
@@ -252,6 +262,35 @@ function pinButton(provider, pinned) {
   return box;
 }
 
+// 供应商 tab：全部 + 每个供应商（带账号数）。选中项持久化到 prefs.json。
+function renderTabs(groups) {
+  const nav = $("provider-tabs");
+  nav.innerHTML = "";
+  nav.hidden = groups.length < 2;
+  if (nav.hidden) {
+    activeProvider = "";
+    return;
+  }
+  if (activeProvider && !groups.some((g) => g.provider === activeProvider)) activeProvider = "";
+  const items = [
+    { id: "", label: t.allProviders, count: groups.reduce((n, g) => n + g.accounts.length, 0) },
+    ...groups.map((g) => ({ id: g.provider, label: g.providerName || g.provider, count: g.accounts.length })),
+  ];
+  for (const it of items) {
+    const b = el("button", "tab" + (it.id === activeProvider ? " on" : ""));
+    b.type = "button";
+    b.appendChild(el("span", null, it.label));
+    b.appendChild(el("span", "tab-count", String(it.count)));
+    b.addEventListener("click", () => {
+      if (activeProvider === it.id) return;
+      activeProvider = it.id;
+      savePrefs();
+      render();
+    });
+    nav.appendChild(b);
+  }
+}
+
 function render(now = Date.now()) {
   if (!report) return;
   const s = report.summary || {};
@@ -294,7 +333,10 @@ function render(now = Date.now()) {
     byProvider.get(provider).accounts.push(acc);
   }
 
+  renderTabs(groups);
+
   for (const group of groups) {
+    if (activeProvider && group.provider !== activeProvider) continue;
     // 组头按列排布：各段落进与明细行相同的列，左右对齐跟着表走
     const groupRow = el("tr", "group-row");
     if ((report.pins || []).includes(group.provider)) groupRow.classList.add("pinned");
@@ -311,23 +353,23 @@ function render(now = Date.now()) {
       (s, a) => s + (a.todayUsed && Number.isFinite(a.todayUsed.credits) ? a.todayUsed.credits : 0),
       0,
     );
-    const todayCell = el("td", "num");
+    const todayCell = el("td", "num col-today");
     if (todaySum > 0) todayCell.textContent = fmtAmount(todaySum);
     else { todayCell.textContent = "—"; todayCell.classList.add("muted"); }
     groupRow.appendChild(todayCell);
 
-    groupRow.appendChild(el("td", "num")); // 日 tokens：组级无单一含义，留空
+    groupRow.appendChild(el("td", "num col-tokens")); // 日 tokens：组级无单一含义，留空
 
-    groupRow.appendChild(el("td", "num")); // 总剩余：同上
+    groupRow.appendChild(el("td", "num col-total")); // 总剩余：同上
 
-    const lossCell = el("td", "num");
+    const lossCell = el("td", "num col-loss");
     if (first && first.soonest.runsOut != null) lossCell.textContent = fmtAmount(first.soonest.runsOut);
     else { lossCell.textContent = "—"; lossCell.classList.add("muted"); }
     groupRow.appendChild(lossCell);
 
-    groupRow.appendChild(el("td", "num")); // 剩余
+    groupRow.appendChild(el("td", "num col-rem")); // 剩余
 
-    const cdCell = el("td", "num");
+    const cdCell = el("td", "num col-cd");
     const cdInner = el("div", "group-cd");
     if (first) cdInner.appendChild(el("span", "badge " + badgeClass(expiresMsOf(first.soonest, now)), fmtCountdown(expiresMsOf(first.soonest, now))));
     cdInner.appendChild(pinButton(group.provider, (report.pins || []).includes(group.provider)));
@@ -339,9 +381,9 @@ function render(now = Date.now()) {
       else collapsedGroups.add(group.provider);
       render(now);
     });
-    tbody.appendChild(groupRow);
+    if (!activeProvider) tbody.appendChild(groupRow);
 
-    if (collapsedGroups.has(group.provider)) continue;
+    if (!activeProvider && collapsedGroups.has(group.provider)) continue;
 
     for (const acc of group.accounts) {
     const row = el("tr", "model-row");
@@ -364,9 +406,24 @@ function render(now = Date.now()) {
     if (acc.alias && acc.user && acc.alias !== acc.user) {
       cell.appendChild(el("div", "account-sub", acc.user.length > 26 ? acc.user.slice(0, 12) + "…" + acc.user.slice(-8) : acc.user));
     }
+
+    // 窄窗（≤560px）才显示的一行小字：把被隐藏的列压进账号格。
+    const sub = el("div", "row-sub");
+    const remPct = acc.soonest?.remaining;
+    if (remPct != null) sub.appendChild(el("span", "rs-rem", Number(remPct).toFixed(0) + "%"));
+    if (acc.soonest && acc.soonest.runsOut != null) {
+      sub.appendChild(el("span", null, `${t.subLoss} ${fmtAmount(acc.soonest.runsOut)}`));
+    }
+    if (acc.dailyTokens) {
+      const full = Math.round(acc.dailyTokens.used) >= 100;
+      sub.appendChild(el("span", full ? "rs-full" : null, `${t.subDay} ${full ? t.tokensFull : Math.round(acc.dailyTokens.used) + "%"}`));
+    }
+    if (acc.total) sub.appendChild(el("span", null, `${t.subLeft} ${fmtAmount(acc.total.remaining)}`));
+    if (sub.childNodes.length) cell.appendChild(sub);
+
     row.appendChild(cell);
 
-    const usedToday = el("td", "num");
+    const usedToday = el("td", "num col-today");
     if (acc.todayUsed && Number.isFinite(acc.todayUsed.credits)) {
       const unit = acc.todayUsed.unit ? " " + acc.todayUsed.unit : "";
       usedToday.appendChild(el("span", "total-num", fmtAmount(acc.todayUsed.credits)));
@@ -379,7 +436,7 @@ function render(now = Date.now()) {
     row.appendChild(usedToday);
 
     // 每日 token 上限：迷你进度条 + 百分比，跑满表示被 24h 限制卡住（99.95% 以上按满算）
-    const tokensCell = el("td", "num");
+    const tokensCell = el("td", "num col-tokens");
     const dt = acc.dailyTokens;
     if (dt) {
       const full = Math.round(dt.used) >= 100;
@@ -400,7 +457,7 @@ function render(now = Date.now()) {
     }
     row.appendChild(tokensCell);
 
-    const total = el("td", "num");
+    const total = el("td", "num col-total");
     if (acc.total) {
       total.appendChild(el("span", "total-num", fmtAmount(acc.total.remaining)));
       if (acc.total.unit) total.appendChild(el("span", "total-unit", " " + acc.total.unit));
@@ -409,14 +466,14 @@ function render(now = Date.now()) {
     }
     row.appendChild(total);
 
-    const runsOut = el("td", "num", acc.soonest && acc.soonest.runsOut != null ? fmtAmount(acc.soonest.runsOut) : t.none);
+    const runsOut = el("td", "num col-loss", acc.soonest && acc.soonest.runsOut != null ? fmtAmount(acc.soonest.runsOut) : t.none);
     row.appendChild(runsOut);
 
     const rem = acc.soonest?.remaining;
-    row.appendChild(el("td", "num", rem != null ? Number(rem).toFixed(0) + "%" : t.none));
+    row.appendChild(el("td", "num col-rem", rem != null ? Number(rem).toFixed(0) + "%" : t.none));
 
     const ms = expiresMsOf(acc.soonest, now);
-    const cd = el("td", "num");
+    const cd = el("td", "num col-cd");
     if (ms != null) {
       // 窗口名不再单独占一列，放进倒计时 badge 的悬停提示
       const badge = el("span", "badge " + badgeClass(ms), fmtCountdown(ms));
@@ -544,6 +601,8 @@ async function loadPrefsFromHost() {
     if (window.__getPrefs) {
       const p = await window.__getPrefs();
       if (p && typeof p.single === "boolean") { singleLine = p.single; applyDensity(); }
+      if (p && typeof p.provider === "string") activeProvider = p.provider;
+      if (report) render();
       return;
     }
     const headers = { "x-magpie-expiry-key": KEY };
@@ -552,14 +611,16 @@ async function loadPrefsFromHost() {
     if (!res.ok) return;
     const p = await res.json();
     if (typeof p.single === "boolean") { singleLine = p.single; applyDensity(); }
+    if (typeof p.provider === "string") activeProvider = p.provider;
+    if (report) render();
   } catch {}
 }
 // 存宿主偏好；localStorage 顺带写一份，浏览器直开也能记住。
-async function savePrefs(single) {
-  try { localStorage.setItem("qe-single-line", single ? "1" : "0"); } catch {}
+async function savePrefs() {
+  try { localStorage.setItem("qe-single-line", singleLine ? "1" : "0"); } catch {}
   try {
-    if (window.__setPrefs) return await window.__setPrefs(single);
-    const init = { method: "POST", headers: { "x-magpie-expiry-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ single }) };
+    if (window.__setPrefs) return await window.__setPrefs(singleLine, activeProvider);
+    const init = { method: "POST", headers: { "x-magpie-expiry-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ single: singleLine, provider: activeProvider }) };
     let res = await fetch("api/prefs", init);
     if (res.status === 404) res = await fetch("/api/prefs", init);
   } catch {}
@@ -579,7 +640,7 @@ $("density").addEventListener("click", (ev) => {
   const next = mode === "single";
   if (next === singleLine) return;
   singleLine = next;
-  if (!singleForced) savePrefs(singleLine);
+  if (!singleForced) savePrefs();
   applyDensity();
 });
 applyDensity();

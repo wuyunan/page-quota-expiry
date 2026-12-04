@@ -61,7 +61,6 @@ body {
 
 .top { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .title h1 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: .2px; }
-.title .sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
 .actions { display: flex; align-items: center; gap: 10px; flex: none; }
 .stamp { color: var(--muted); font-size: 12px; white-space: nowrap; }
 button {
@@ -228,7 +227,6 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
 /* ---- 窄窗断点 ------------------------------------------------------------ */
 @media (max-width: 720px) {
   .wrap { padding: 18px 14px 12px; }
-  .title .sub { display: none; }
   .col-model { min-width: 160px; }
   .single td.col-model { min-width: 160px; }
 }

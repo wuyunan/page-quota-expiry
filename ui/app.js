@@ -23,7 +23,6 @@ if (singleForced) singleLine = true;
 const words = {
   en: {
     heading: "Quota expiry",
-    sub: "Each account's soonest credit expiry, what it would lose and what remains — spend those first",
     refresh: "Refresh",
     refreshing: "Refreshing…",
     oneLine: "Single",
@@ -67,7 +66,6 @@ const words = {
   },
   zh: {
     heading: "积分到期",
-    sub: "每个账号最近一笔积分什么时候到期、会损失多少、还剩多少——先把快过期的用掉",
     refresh: "刷新",
     refreshing: "刷新中…",
     oneLine: "单行",
@@ -206,7 +204,6 @@ const shortenId = (v) => (String(v).length > 26 ? String(v).slice(0, 12) + "…"
 
 function labels() {
   $("heading").textContent = t.heading;
-  $("subheading").textContent = t.sub;
   $("refresh").textContent = t.refresh;
   applyDensity();
   $("th-account").textContent = t.account;

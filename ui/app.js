@@ -394,6 +394,8 @@ function render(now = Date.now()) {
     const headInner = el("div", "group-head");
     headInner.appendChild(el("span", "group-caret", collapsedGroups.has(group.provider) ? "▸" : "▾"));
     headInner.appendChild(el("span", "group-name", group.providerName || group.provider));
+    // 图钉跟着组名走：放在倒计时列最右边会跟那颗 badge 混在一起
+    headInner.appendChild(pinButton(group.provider, (report.pins || []).includes(group.provider)));
     headName.appendChild(headInner);
     groupRow.appendChild(headName);
 
@@ -430,7 +432,6 @@ function render(now = Date.now()) {
     const cdCell = el("td", "num col-cd");
     const cdInner = el("div", "group-cd");
     if (first) cdInner.appendChild(el("span", "badge " + badgeClass(expiresMsOf(first.soonest, now)), fmtCountdown(expiresMsOf(first.soonest, now))));
-    cdInner.appendChild(pinButton(group.provider, (report.pins || []).includes(group.provider)));
     cdCell.appendChild(cdInner);
     groupRow.appendChild(cdCell);
 

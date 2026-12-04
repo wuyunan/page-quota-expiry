@@ -174,6 +174,29 @@ function el(tag, cls, text) {
   return node;
 }
 
+// 账号列固定「号码/邮箱在前，名字在后」。
+// 网关的 alias 有时是号码、有时是名字（不同厂商各写各的），不能按字段顺序摆，
+// 只能看哪个"像账号"：纯数字/带 + 的号码、含 @ 的邮箱。
+function looksLikeId(value) {
+  const v = String(value || "").trim();
+  if (!v) return false;
+  if (v.includes("@")) return true;
+  return /^[+\d][\d\s()-]{5,}$/.test(v);
+}
+
+function identityOf(acc) {
+  const alias = String(acc.alias || "").trim();
+  const user = String(acc.user || "").trim();
+  if (!alias || !user || alias === user) return { id: alias || user || acc.provider || "", name: "" };
+  const aliasIsId = looksLikeId(alias);
+  const userIsId = looksLikeId(user);
+  if (aliasIsId && !userIsId) return { id: alias, name: user };
+  if (userIsId && !aliasIsId) return { id: user, name: alias };
+  return { id: alias, name: user };
+}
+
+const shortenId = (v) => (String(v).length > 26 ? String(v).slice(0, 12) + "…" + String(v).slice(-8) : String(v));
+
 function labels() {
   $("heading").textContent = t.heading;
   $("subheading").textContent = t.sub;
@@ -383,10 +406,11 @@ function render(now = Date.now()) {
     if (!acc.soonest) row.classList.add("muted-row");
 
     const cell = el("td", "col-model");
+    const ident = identityOf(acc);
     const name = el("div", "account");
     const dot = el("span", "dot " + (acc.soonest ? "ok" : "none"));
     name.appendChild(dot);
-    const primary = el("span", "nm", acc.alias || acc.user || acc.provider);
+    const primary = el("span", "nm", shortenId(ident.id));
     name.appendChild(primary);
     cell.appendChild(name);
 
@@ -396,9 +420,7 @@ function render(now = Date.now()) {
     }
     if (status.childNodes.length) cell.appendChild(status);
 
-    if (acc.alias && acc.user && acc.alias !== acc.user) {
-      cell.appendChild(el("div", "account-sub", acc.user.length > 26 ? acc.user.slice(0, 12) + "…" + acc.user.slice(-8) : acc.user));
-    }
+    if (ident.name) cell.appendChild(el("div", "account-sub", shortenId(ident.name)));
 
     // 窄窗（≤560px）才显示的一行小字：把被隐藏的列（日 tokens、总剩余）压进账号格。
     // 将损失有独立列，这里不再重复；剩余百分比已去掉（没有决策价值）。

@@ -95,3 +95,5 @@
 - 对齐：窄窗账号格是两行，数字列原来 `vertical-align: middle` 会落到两行之间 → 改 `top`；
   `.row-sub` 给 `order: 9`，否则单行模式下 `.account-sub{order:2}` 会把它顶到第二行、名字掉到第三行
 - tab：`display:flex; flex-wrap:wrap`，胶囊样式（选中 accent-soft 底 + 淡边框），去掉下划线与横向滚动
+- 账号列顺序固定「号码/邮箱 → 名字」：`alias` 在不同厂商里有时是号码、有时是名字，
+  不能按字段顺序摆，按 `looksLikeId()`（纯数字号码、含 @ 的邮箱）判断哪个是账号，号码一律在前

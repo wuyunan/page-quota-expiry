@@ -9,6 +9,9 @@ const expanded = new Set();
 const collapsedGroups = new Set();
 // 供应商 tab：空串=全部；其余为 provider id。选中项随 prefs.json 持久化。
 let activeProvider = "";
+// tab 最多露两行，其余折进「更多」；展开状态只在本次会话内有效。
+let lastGroups = [];
+let tabsExpanded = false;
 // 行密度：单行藏倒计时下方的小字（到期时刻 / tokens 重置），行更矮。
 // 正式存储是宿主的 prefs.json（桌面版 LocalAppData，插件版 magpie 配置目录）；
 // localStorage 只是浏览器直开时的即时兜底（WebView2 里可能直接抛错）。
@@ -26,6 +29,8 @@ const words = {
     oneLine: "Single",
     twoLines: "Double",
     allProviders: "All",
+    tabsMore: (n) => `More (${n})`,
+    tabsLess: "Less",
     connecting: "Connecting to the service…",
     nearest: "Nearest expiry",
     todayUsed: "Used today",
@@ -68,6 +73,8 @@ const words = {
     oneLine: "单行",
     twoLines: "双行",
     allProviders: "全部",
+    tabsMore: (n) => `更多 ${n} 个`,
+    tabsLess: "收起",
     connecting: "正在连接服务…",
     nearest: "最近到期",
     todayUsed: "今日已用",
@@ -283,12 +290,15 @@ function pinButton(provider, pinned) {
 // 供应商 tab：全部 + 每个供应商（带账号数）。选中项持久化到 prefs.json。
 function renderTabs(groups) {
   const nav = $("provider-tabs");
+  const more = $("tab-more");
   nav.innerHTML = "";
   nav.hidden = groups.length < 2;
   if (nav.hidden) {
+    more.hidden = true;
     activeProvider = "";
     return;
   }
+  lastGroups = groups;
   if (activeProvider && !groups.some((g) => g.provider === activeProvider)) activeProvider = "";
   const items = [
     { id: "", label: t.allProviders, count: groups.reduce((n, g) => n + g.accounts.length, 0) },
@@ -307,7 +317,32 @@ function renderTabs(groups) {
     });
     nav.appendChild(b);
   }
+
+  // 供应商多时最多露两行：超出的折进下面那个「更多 N 个」，点开再收
+  const chips = [...nav.children];
+  const chipH = chips[0] ? chips[0].offsetHeight : 0;
+  const gap = parseFloat(getComputedStyle(nav).rowGap) || 0;
+  const twoRows = chipH * 2 + gap;
+  // offsetTop 是相对 offsetParent 的绝对值，减掉首行位置才是折叠线内的偏移
+  const firstTop = chips.length ? chips[0].offsetTop : 0;
+  const hiddenCount = chips.filter((c) => c.offsetTop - firstTop + c.offsetHeight > twoRows + 1).length;
+  if (!hiddenCount) tabsExpanded = false;
+  nav.style.maxHeight = tabsExpanded ? "none" : twoRows + "px";
+  nav.classList.toggle("open", tabsExpanded);
+  more.hidden = hiddenCount === 0;
+  more.textContent = tabsExpanded ? t.tabsLess : t.tabsMore(hiddenCount);
 }
+
+$("tab-more").addEventListener("click", () => {
+  tabsExpanded = !tabsExpanded;
+  if (lastGroups.length) renderTabs(lastGroups);
+});
+
+let resizeTimer = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (lastGroups.length) renderTabs(lastGroups); }, 120);
+});
 
 function render(now = Date.now()) {
   if (!report) return;
@@ -378,7 +413,17 @@ function render(now = Date.now()) {
 
     groupRow.appendChild(el("td", "num col-tokens")); // 日 tokens：组级无单一含义，留空
 
-    groupRow.appendChild(el("td", "num col-total")); // 总剩余：同上
+    // 总剩余：同单位才算合计，混单位（credits / tokens）就不硬加，留 —
+    const totals = group.accounts.map((a) => a.total).filter(Boolean);
+    const groupUnit = totals.length && totals.every((x) => x.unit === totals[0].unit) ? totals[0].unit : "";
+    const totalCell = el("td", "num col-total");
+    if (groupUnit) {
+      totalCell.appendChild(el("span", "total-num", Math.round(totals.reduce((s, x) => s + x.remaining, 0)).toLocaleString(locale)));
+    } else {
+      totalCell.textContent = "—";
+      totalCell.classList.add("muted");
+    }
+    groupRow.appendChild(totalCell);
 
     const lossCell = el("td", "num col-loss");
     if (first && first.soonest.runsOut != null) lossCell.textContent = fmtAmount(first.soonest.runsOut);
@@ -429,7 +474,6 @@ function render(now = Date.now()) {
       const full = Math.round(acc.dailyTokens.used) >= 100;
       sub.appendChild(el("span", full ? "rs-full" : null, `${t.subDay} ${full ? t.tokensFull : Math.round(acc.dailyTokens.used) + "%"}`));
     }
-    if (acc.total) sub.appendChild(el("span", null, `${t.subLeft} ${fmtAmount(acc.total.remaining)}`));
     if (sub.childNodes.length) cell.appendChild(sub);
     row.appendChild(cell);
 
@@ -470,7 +514,6 @@ function render(now = Date.now()) {
     const total = el("td", "num col-total");
     if (acc.total) {
       total.appendChild(el("span", "total-num", fmtAmount(acc.total.remaining)));
-      if (acc.total.unit) total.appendChild(el("span", "total-unit", " " + acc.total.unit));
     } else {
       total.textContent = t.none;
     }

@@ -196,6 +196,7 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
 /* 供应商可能十几个，横向滚动在窄窗里够不着后面几个，所以换行铺开成小胶囊。 */
 .tabs {
   flex: none; display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 8px;
+  overflow: hidden;
 }
 .tab {
   flex: none; display: inline-flex; align-items: center; gap: 5px;
@@ -211,6 +212,15 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
 }
 .tab.on .tab-count { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 
+/* 两行塞不下的供应商折在这里；点开铺满，再点收起 */
+.tab-more {
+  display: inline-flex; align-items: center; align-self: flex-start;
+  margin: -4px 0 8px; padding: 2px 8px; border-radius: 6px; cursor: pointer;
+  border: 1px dashed var(--line); background: transparent; color: var(--muted); font-size: 11.5px;
+}
+.tab-more:hover { color: var(--fg); border-color: color-mix(in srgb, var(--accent) 32%, var(--line)); }
+.tab-more[hidden] { display: none; }
+
 /* 窄窗账号格第二行摘要：默认隐藏，≤560px 显示 */
 .row-sub { display: none; order: 9; color: var(--muted); font-size: 11.5px; gap: 8px; }
 .row-sub .rs-full { color: var(--danger); font-weight: 600; }
@@ -225,8 +235,7 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
 
 @media (max-width: 560px) {
   .grid th.col-today, .grid td.col-today,
-  .grid th.col-tokens, .grid td.col-tokens,
-  .grid th.col-total, .grid td.col-total { display: none; }
+  .grid th.col-tokens, .grid td.col-tokens { display: none; }
   .seg { display: none; }
   .stat-horizon { display: none; }
   .grid td, .grid th { padding: 9px 10px; }
@@ -239,16 +248,32 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
   .stamp { display: none; }
   .tabs { gap: 3px; margin-bottom: 6px; }
   .tab { padding: 3px 7px; font-size: 12px; }
-  /* 号码与名字并排一行，摘要另起一行占满宽度 */
+  /* 第一列只放账号信息：号码一行，名字缩进一行；剩余/将损失各有自己的列 */
   td.col-model { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
   td.col-model .account { flex: 0 0 auto; }
-  td.col-model .account-sub, td.col-model .account-status { margin-top: 0; padding-left: 0; flex: none; }
-  .row-sub { display: flex; flex-basis: 100%; margin-top: 3px; }
+  td.col-model .account-sub,
+  .single td.col-model .account-sub { flex: 1 0 100%; order: 2; margin-top: 2px; padding-left: 16px; }
+  td.col-model .account-status,
+  .single td.col-model .account-status { flex: 1 0 100%; order: 3; margin-top: 2px; padding-left: 16px; }
+  .row-sub { display: flex; flex-basis: 100%; order: 9; margin-top: 3px; padding-left: 16px; }
+  /* 四列挤在窄窗里：账号列不再强留 160px，让剩余/倒计时先站住 */
+  .col-model, .single td.col-model { min-width: 120px; }
+  .single td.col-model .account { min-width: 0; }
+  .grid th.col-total, .grid td.col-total { padding-left: 6px; padding-right: 6px; }
 }
 
 @media (max-width: 420px) {
   .wrap { padding: 14px 10px 10px; }
   .stat-nearest .stat-note { display: none; }
-  .grid td, .grid th { padding: 8px 8px; }
-  .badge { padding: 1px 6px; font-size: 11px; }
+  .grid td, .grid th { padding: 8px 5px; }
+  .badge { padding: 1px 5px; font-size: 10.5px; }
+  .grid th.col-total, .grid td.col-total { padding-left: 4px; padding-right: 4px; }
+  .col-model, .single td.col-model { min-width: 112px; }
+  .group-cd { gap: 4px; }
+  .pin-btn { width: 16px; height: 16px; }
+}
+
+/* 360px 的硬下限：四列挤进来时先把组头的图钉让出去（窗口拉宽就回来） */
+@media (max-width: 370px) {
+  .group-row .pin-btn { display: none; }
 }

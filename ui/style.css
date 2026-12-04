@@ -116,6 +116,8 @@ button:disabled { opacity: .55; cursor: default; }
 .grid tbody tr:last-child td { border-bottom: none; }
 .col-model { min-width: 240px; }
 td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 将损失是这张表的主指标（剩余百分比已去掉），给它加点重量 */
+.grid td.col-loss { font-weight: 600; }
 .account { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .account .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .account .nm { font-weight: 550; overflow: hidden; text-overflow: ellipsis; }
@@ -191,28 +193,26 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
 .pin-btn svg { width: 13px; height: 13px; }
 
 /* ---- 供应商 tab ---------------------------------------------------------- */
+/* 供应商可能十几个，横向滚动在窄窗里够不着后面几个，所以换行铺开成小胶囊。 */
 .tabs {
-  flex: none; display: flex; gap: 2px; margin: -2px 0 10px;
-  overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line);
+  flex: none; display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 8px;
 }
-.tabs::-webkit-scrollbar { display: none; }
 .tab {
-  flex: none; display: inline-flex; align-items: center; gap: 6px;
-  border: none; background: transparent; color: var(--muted);
-  padding: 6px 10px 8px; font-size: 12.5px; cursor: pointer;
-  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid transparent; background: transparent; color: var(--muted);
+  padding: 4px 9px; font-size: 12.5px; cursor: pointer; border-radius: 7px;
+  transition: background .12s, color .12s, border-color .12s;
 }
-.tab:hover { color: var(--fg); }
-.tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.tab:hover { color: var(--fg); background: color-mix(in srgb, var(--track) 65%, transparent); }
+.tab.on { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 24%, transparent); font-weight: 600; }
 .tab-count {
   font-size: 10.5px; color: var(--muted); background: var(--track);
   border-radius: 999px; padding: 0 5px; font-variant-numeric: tabular-nums;
 }
-.tab.on .tab-count { color: var(--accent); background: var(--accent-soft); }
+.tab.on .tab-count { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 
-/* 窄窗账号格下的一行摘要：默认隐藏，≤560px 显示；剩余在 ≤420px 并入 */
-.row-sub { display: none; color: var(--muted); font-size: 11.5px; gap: 8px; }
-.row-sub .rs-rem { display: none; }
+/* 窄窗账号格第二行摘要：默认隐藏，≤560px 显示 */
+.row-sub { display: none; order: 9; color: var(--muted); font-size: 11.5px; gap: 8px; }
 .row-sub .rs-full { color: var(--danger); font-weight: 600; }
 
 /* ---- 窄窗断点 ------------------------------------------------------------ */
@@ -226,27 +226,29 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
 @media (max-width: 560px) {
   .grid th.col-today, .grid td.col-today,
   .grid th.col-tokens, .grid td.col-tokens,
-  .grid th.col-total, .grid td.col-total,
-  .grid th.col-loss, .grid td.col-loss { display: none; }
+  .grid th.col-total, .grid td.col-total { display: none; }
   .seg { display: none; }
   .stat-horizon { display: none; }
   .grid td, .grid th { padding: 9px 10px; }
+  /* 账号格是两行：数字列要贴第一行，居中会落到两行之间 */
+  .grid td { vertical-align: top; }
   .stats { gap: 10px; padding: 7px 10px; }
   .stats .stat + .stat { padding-left: 10px; }
   .title h1 { font-size: 17px; }
   .actions { gap: 8px; }
   .stamp { display: none; }
+  .tabs { gap: 3px; margin-bottom: 6px; }
+  .tab { padding: 3px 7px; font-size: 12px; }
   /* 号码与名字并排一行，摘要另起一行占满宽度 */
-  td.col-model { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+  td.col-model { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
   td.col-model .account { flex: 0 0 auto; }
-  td.col-model .account-sub, td.col-model .account-status { margin-top: 0; padding-left: 0; }
+  td.col-model .account-sub, td.col-model .account-status { margin-top: 0; padding-left: 0; flex: none; }
   .row-sub { display: flex; flex-basis: 100%; margin-top: 3px; }
 }
 
 @media (max-width: 420px) {
   .wrap { padding: 14px 10px 10px; }
   .stat-nearest .stat-note { display: none; }
-  .grid th.col-rem, .grid td.col-rem { display: none; }
-  .row-sub .rs-rem { display: inline; }
-  .tab { padding: 6px 8px 8px; }
+  .grid td, .grid th { padding: 8px 8px; }
+  .badge { padding: 1px 6px; font-size: 11px; }
 }

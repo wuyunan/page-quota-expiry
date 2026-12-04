@@ -31,7 +31,6 @@ const words = {
     todayUsed: "Used today",
     tokensCol: "Day tokens",
     tokensFull: "full",
-    subLoss: "lose",
     subDay: "day",
     subLeft: "left",
     checkinDone: "Checked in",
@@ -43,7 +42,6 @@ const words = {
     account: "Account",
     totalLeft: "Total left",
     runsout: "Would lose",
-    remaining: "Left",
     countdown: "Expires in",
     noExpiry: "No expiry on record",
     detailWindow: "Window",
@@ -75,7 +73,6 @@ const words = {
     todayUsed: "今日已用",
     tokensCol: "日 tokens",
     tokensFull: "满",
-    subLoss: "损",
     subDay: "日",
     subLeft: "余",
     checkinDone: "今日已签",
@@ -87,7 +84,6 @@ const words = {
     account: "账号",
     totalLeft: "总剩余",
     runsout: "将损失",
-    remaining: "剩余",
     countdown: "到期倒计时",
     noExpiry: "无到期记录",
     detailWindow: "窗口",
@@ -188,7 +184,6 @@ function labels() {
   $("th-tokens").textContent = t.tokensCol;
   $("th-total").textContent = t.totalLeft;
   $("th-runsout").textContent = t.runsout;
-  $("th-remaining").textContent = t.remaining;
   $("th-countdown").textContent = t.countdown;
   document.title = t.heading;
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
@@ -367,8 +362,6 @@ function render(now = Date.now()) {
     else { lossCell.textContent = "—"; lossCell.classList.add("muted"); }
     groupRow.appendChild(lossCell);
 
-    groupRow.appendChild(el("td", "num col-rem")); // 剩余
-
     const cdCell = el("td", "num col-cd");
     const cdInner = el("div", "group-cd");
     if (first) cdInner.appendChild(el("span", "badge " + badgeClass(expiresMsOf(first.soonest, now)), fmtCountdown(expiresMsOf(first.soonest, now))));
@@ -407,20 +400,15 @@ function render(now = Date.now()) {
       cell.appendChild(el("div", "account-sub", acc.user.length > 26 ? acc.user.slice(0, 12) + "…" + acc.user.slice(-8) : acc.user));
     }
 
-    // 窄窗（≤560px）才显示的一行小字：把被隐藏的列压进账号格。
+    // 窄窗（≤560px）才显示的一行小字：把被隐藏的列（日 tokens、总剩余）压进账号格。
+    // 将损失有独立列，这里不再重复；剩余百分比已去掉（没有决策价值）。
     const sub = el("div", "row-sub");
-    const remPct = acc.soonest?.remaining;
-    if (remPct != null) sub.appendChild(el("span", "rs-rem", Number(remPct).toFixed(0) + "%"));
-    if (acc.soonest && acc.soonest.runsOut != null) {
-      sub.appendChild(el("span", null, `${t.subLoss} ${fmtAmount(acc.soonest.runsOut)}`));
-    }
     if (acc.dailyTokens) {
       const full = Math.round(acc.dailyTokens.used) >= 100;
       sub.appendChild(el("span", full ? "rs-full" : null, `${t.subDay} ${full ? t.tokensFull : Math.round(acc.dailyTokens.used) + "%"}`));
     }
     if (acc.total) sub.appendChild(el("span", null, `${t.subLeft} ${fmtAmount(acc.total.remaining)}`));
     if (sub.childNodes.length) cell.appendChild(sub);
-
     row.appendChild(cell);
 
     const usedToday = el("td", "num col-today");
@@ -469,9 +457,6 @@ function render(now = Date.now()) {
     const runsOut = el("td", "num col-loss", acc.soonest && acc.soonest.runsOut != null ? fmtAmount(acc.soonest.runsOut) : t.none);
     row.appendChild(runsOut);
 
-    const rem = acc.soonest?.remaining;
-    row.appendChild(el("td", "num col-rem", rem != null ? Number(rem).toFixed(0) + "%" : t.none));
-
     const ms = expiresMsOf(acc.soonest, now);
     const cd = el("td", "num col-cd");
     if (ms != null) {
@@ -497,7 +482,7 @@ function render(now = Date.now()) {
 
     const detailRow = el("tr", "detail-row");
     const detailCell = el("td");
-    detailCell.colSpan = 7;
+    detailCell.colSpan = 6;
     const box = el("div", "detail");
     const table = el("table");
     const head = el("thead");

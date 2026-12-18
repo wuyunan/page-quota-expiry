@@ -5,7 +5,7 @@
 
 ## 8. 图标（2026-11-19 补充）
 
-- `genicon.go`（`//go:build ignore`）：按 `page/icon.svg` 的设计程序化重绘（深底圆角 + 珊瑚色时钟，4 倍超采样），产出多尺寸 `icon.ico`（256/48/32/16，PNG 条目）。重跑：`go run genicon.go`。
+- `src/genicon.go`（`//go:build ignore`）：按 `page/icon.svg` 的设计程序化重绘（深底圆角 + 珊瑚色时钟，4 倍超采样），产出多尺寸 `icon.ico`（256/48/32/16，PNG 条目）。重跑：`cd desktop/src && go run genicon.go`。
 - `go-winres simply`（goproxy.cn 安装）把 `icon.ico` 编成 `rsrc_windows_amd64.syso`，`go build` 自动拾取；图标资源 ID 为 1（go-winres 的 APP 别名）。
 - `WindowOptions.IconId: 1`：标题栏与任务栏图标接同一资源。
 - 完整重生成命令见 `build.mjs` 内注释。
@@ -59,11 +59,16 @@ quota-expiry.exe (Go, ~3MB)
 ```
 packages/page-quota-expiry/desktop/
   ├─ DESIGN.md          ← 本文档
-  ├─ go.mod             ← module quota-expiry-desktop; go 1.25
-  ├─ main.go            ← 窗口、embed、Bind、getData
-  └─ boot.js            ← exe 模式页面引导（本地构建报告）
-构建：
-  cd desktop && go build -trimpath -ldflags "-s -w -H windowsgui" -o quota-expiry.exe .
+  ├─ build.mjs          ← 构建入口（产物 release/quota-expiry.exe）
+  ├─ src/               ← Go 包目录：源码 + 编译输入（go:embed/.syso 硬约束）
+  │   ├─ go.mod         ← module quota-expiry-desktop; go 1.25
+  │   ├─ main.go        ← 窗口、embed、Bind、getData
+  │   ├─ boot.js        ← exe 模式页面引导（本地构建报告）
+  │   ├─ genicon.go     ← 图标程序生成（go:build ignore）
+  │   ├─ icon.ico       ← 图标源
+  │   └─ assets/        ← build.mjs 从插件包拷入的共享文件（go:embed 目标）
+  └─ release/           ← 最终可执行文件（与源码分离；可重建，已 gitignore）
+构建：cd desktop && node build.mjs（等价于 cd src && go build ... -o ../release/quota-expiry.exe .）
 ```
 
 - `-H windowsgui`：双击无黑窗；

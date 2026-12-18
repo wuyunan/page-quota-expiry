@@ -1,5 +1,5 @@
-# 构建产物：build.mjs 拷贝的共享文件、编译输出、资源编译结果（均可重建）
-assets/
-quota-expiry.exe
-quota-expiry.exe~
-*.syso
+# 构建产物（均可重建）：src/assets/ 由 build.mjs 从插件包拷入，release/ 是最终 exe，
+# src/*.syso 是图标资源编译结果。源码本身（main.go/boot.js/go.mod 等）纳入版本控制。
+src/assets/
+release/
+src/*.syso

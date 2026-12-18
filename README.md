@@ -18,17 +18,15 @@ magpie 页面插件：**每个账号最近一笔积分什么时候到期、到�
 
 ## 安装
 
-```
-magpie plugin add @magpie-community/page-quota-expiry
-```
+在 magpie 的插件安装框里输入 `wuyunan/page-quota-expiry`，点「安装」即可。
 
-页面服务默认监听 `127.0.0.1:3497`（可在插件选项里改 `port`，与 page-model-quota 的 3496 不冲突）。
+页面服务默认监听 `127.0.0.1:3498`（可在插件选项里改 `port`，与 page-model-quota 的 3496 不冲突）。
 
 ## 本地开发
 
 ```
 npm test            # node --test
-node serve.mjs      # 独立起服，浏览器打开 http://127.0.0.1:3497
+node serve.mjs      # 独立起服，浏览器打开 http://127.0.0.1:3498
 ```
 
 MIT，见 LICENSE。

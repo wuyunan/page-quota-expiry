@@ -2,7 +2,7 @@
 
 // 生成 icon.ico：按 page/icon.svg 的设计程序化重绘（深底圆角 + 珊瑚色时钟），
 // 4 倍超采样抗锯齿，输出 256/48/32/16 四档 PNG 条目的 ICO。
-// 用法：go run genicon.go（在 desktop/ 下执行，产出 icon.ico）。
+// 用法：go run genicon.go（在 desktop/src/ 下执行，产出 icon.ico）。
 package main
 
 import (

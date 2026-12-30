@@ -12,6 +12,8 @@
   --danger-soft: #fceaea;
   --warn: #854f0b;
   --warn-soft: #faeeda;
+  --ok: #15803d;
+  --ok-soft: #dcfce7;
 }
 [data-theme="dark"] {
   --bg: #14181d;
@@ -26,6 +28,8 @@
   --danger-soft: #3d1a19;
   --warn: #ef9f27;
   --warn-soft: #3a2c14;
+  --ok: #4ade80;
+  --ok-soft: #143524;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -41,6 +45,8 @@
     --danger-soft: #3d1a19;
     --warn: #ef9f27;
     --warn-soft: #3a2c14;
+    --ok: #4ade80;
+    --ok-soft: #143524;
   }
 }
 
@@ -125,7 +131,7 @@ button:disabled { opacity: .55; cursor: default; }
 .account { display: flex; align-items: center; gap: 8px; min-width: 0; padding-top: 1px; }
 .account .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .account .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.account .dot.ok { background: var(--accent); }
+.account .dot.ok { background: var(--ok); }
 .account .dot.none { background: var(--track); }
 
 .card-meta {
@@ -136,6 +142,7 @@ button:disabled { opacity: .55; cursor: default; }
 
 .chip { font-size: 11px; border-radius: 6px; padding: 1px 7px; background: var(--track); color: var(--muted); white-space: nowrap; }
 .chip.ok { background: var(--accent-soft); color: var(--accent); }
+.chip.pref { background: var(--ok-soft); color: var(--ok); font-weight: 600; }
 
 .badge { border-radius: 6px; padding: 2px 8px; font-size: 11.5px; white-space: nowrap; display: inline-block; }
 .badge.urgent { background: var(--danger-soft); color: var(--danger); }

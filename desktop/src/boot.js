@@ -8,6 +8,7 @@ window.__buildReport = async (force) => {
   const report = buildExpiryReport({
     quotaRecords: raw.quotaRecords || [],
     history: raw.history || {},
+    accounts: raw.accounts || [],
     now: Date.now(),
     pins,
   });

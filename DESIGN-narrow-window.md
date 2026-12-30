@@ -201,3 +201,13 @@
 
 - 卡片网格加两档：默认手机双列；≥680px 三列；≥900px 四列（4 列时卡片宽约 205–240px）
 - 2×2 指标仍在 4 列卡片内不溢出：到期时间用 11.5px 且允许折行，跨年日期也不会撑宽卡片
+
+
+---
+
+# 追加 11：显示首选账号，账号圆点改绿
+
+- 数据：`/v1/magpie/accounts` 按供应商分组返回账号，组内第一个是首选（单账号供应商不标）；网关不答时用 `logins.json` 的 `first: true`（过滤 `hidden`/`lapsed`/关闭的登录）
+- `lib/report.mjs`：报告新增 `accounts` 入参，输出每个账号 `preferred` 布尔；按 `pin` 或 user/label/alias（含快照键后半段）匹配，兼容网关与 `quotas.json` 兜底两种账号标识
+- 桌面版 `desktop/src/main.go` + `boot.js`：同样拉取 `/v1/magpie/accounts`（失败退回 `logins.json`）并传入 `buildExpiryReport`
+- UI：多账号供应商的首选账号在卡片第二行显示绿色「首选 / First」chip；`.account .dot.ok` 由主题蓝改为绿色（新增 `--ok` / `--ok-soft` 浅深两套变量）；已验证 320–1200px 中英文无横向溢出

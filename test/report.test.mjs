@@ -387,6 +387,41 @@ test("daily tokens: used falls back to 100 - remaining when used is omitted", ()
   assert.equal(dt.limit, 200000000)
 })
 
+test("preferred: first account of each multi-account provider is marked; single accounts are not", () => {
+  const accounts = [
+    { provider: "workbuddy", user: "133****9691", label: "133", pin: "workbuddy/a" },
+    { provider: "workbuddy", user: "176****1424", label: "176", pin: "workbuddy/b" },
+    { provider: "raccoon", user: "Raccoon-pu-d9dd", label: "176****1424", pin: "raccoon/a" },
+    { provider: "raccoon", user: "Raccoon-pu-b916", label: "186****1325", pin: "raccoon/b" },
+    { provider: "trae-cn", user: "用户3318538178", label: "137", pin: "trae-cn/a" },
+    { provider: "trae-cn", user: "陛下", label: "176", pin: "trae-cn/b" },
+    { provider: "copilot", user: "wuyunan", pin: "copilot/x" },
+  ]
+  const report = buildExpiryReport({
+    quotaRecords: [
+      rec("workbuddy", "133****9691", [{ name: "Credits", limit: 500, remaining: 100 }]),
+      rec("workbuddy", "176****1424", [{ name: "Credits", limit: 500, remaining: 100 }]),
+      // 兜底快照里 raccoon 的 user 是手机号，账号列表里是 UUID + label 手机号
+      rec("raccoon", "176****1424", [{ name: "Daily pool", remaining: 100 }]),
+      rec("raccoon", "186****1325", [{ name: "Daily pool", remaining: 100 }]),
+      // pin 命中优先于 user（网关返回的 user 可能与账号列表显示名不同）
+      { provider: "trae-cn", user: "alias-user", pin: "trae-cn/a", windows: [{ name: "Credits", remaining: 100 }] },
+      rec("trae-cn", "陛下", [{ name: "Credits", remaining: 100 }]),
+      rec("copilot", "wuyunan", [{ name: "Chat requests", remaining: 100 }]),
+    ],
+    accounts,
+    now: NOW,
+  })
+  const byKey = Object.fromEntries(report.accounts.map((a) => [a.key, a]))
+  assert.equal(byKey["workbuddy|133****9691"].preferred, true)
+  assert.equal(byKey["workbuddy|176****1424"].preferred, false)
+  assert.equal(byKey["raccoon|176****1424"].preferred, true)
+  assert.equal(byKey["raccoon|186****1325"].preferred, false)
+  assert.equal(byKey["trae-cn|alias-user"].preferred, true)
+  assert.equal(byKey["trae-cn|陛下"].preferred, false)
+  assert.equal(byKey["copilot|wuyunan"].preferred, false)
+})
+
 test("pins: empty or absent pins keep the old order exactly", () => {
   const qrs = [
     rec("late", "b@example.com", [{ name: "积分余额", runsOutAt: day(10), runsOut: 5000, remaining: 80 }]),

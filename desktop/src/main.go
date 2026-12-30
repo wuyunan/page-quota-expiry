@@ -113,7 +113,7 @@ func fileQuotas() []map[string]any {
 	if json.Unmarshal(raw, &records) != nil {
 		return out
 	}
-	for _, rec := range records {
+	for key, rec := range records {
 		q, ok := rec["quota"].(map[string]any)
 		if !ok {
 			continue
@@ -138,13 +138,97 @@ func fileQuotas() []map[string]any {
 			}
 			windows = append(windows, wm)
 		}
+		altUser := ""
+		if i := strings.Index(key, "/"); i >= 0 {
+			altUser = key[i+1:]
+		}
 		out = append(out, map[string]any{
 			"provider": q["provider"],
 			"name":     q["name"],
 			"plan":     q["plan"],
 			"user":     q["user"],
+			"altUser":  altUser,
 			"windows":  windows,
 		})
+	}
+	return out
+}
+
+// 账号列表（组内第一个是首选）来自网关 /v1/magpie/accounts；网关不答时退回
+// logins.json 的 first 标记，与服务版 gatewayAccounts/fileAccounts 同口径。
+func gatewayAccounts() []map[string]any {
+	client := &http.Client{Timeout: 8 * time.Second}
+	resp, err := client.Get(gatewayBase() + "/v1/magpie/accounts")
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	var envelope struct {
+		Data []map[string]any `json:"data"`
+	}
+	if json.Unmarshal(body, &envelope) != nil {
+		return nil
+	}
+	return envelope.Data
+}
+
+func fileAccounts() []map[string]any {
+	raw := readJSONFile(filepath.Join(configDir(), "logins.json"))
+	if raw == nil {
+		return []map[string]any{}
+	}
+	var logins []map[string]any
+	if json.Unmarshal(raw, &logins) != nil {
+		return []map[string]any{}
+	}
+	order := []string{}
+	groups := map[string][]map[string]any{}
+	for _, l := range logins {
+		agent, _ := l["agent"].(string)
+		if agent == "" {
+			continue
+		}
+		// 过期/隐藏的旧登录记录不算账号（与 /v1/magpie/accounts 可见账号对齐）
+		if _, ok := l["hidden"]; ok {
+			continue
+		}
+		if _, ok := l["lapsed"]; ok {
+			continue
+		}
+		if on, ok := l["on"].(bool); ok && !on {
+			continue
+		}
+		provider := strings.TrimPrefix(agent, "plugin:")
+		if _, ok := groups[provider]; !ok {
+			order = append(order, provider)
+		}
+		groups[provider] = append(groups[provider], l)
+	}
+	out := []map[string]any{}
+	for _, provider := range order {
+		list := groups[provider]
+		firstIdx := -1
+		for i, l := range list {
+			if b, _ := l["first"].(bool); b {
+				firstIdx = i
+				break
+			}
+		}
+		emit := func(i int) {
+			out = append(out, map[string]any{"provider": provider, "user": list[i]["user"], "pin": ""})
+		}
+		if firstIdx >= 0 {
+			emit(firstIdx)
+		}
+		for i := range list {
+			if i != firstIdx {
+				emit(i)
+			}
+		}
 	}
 	return out
 }
@@ -198,14 +282,19 @@ func getData(force bool) (map[string]any, error) {
 	if history == nil {
 		history = json.RawMessage("{}")
 	}
+	accounts := gatewayAccounts()
+	if len(accounts) == 0 {
+		accounts = fileAccounts()
+	}
 	payload, err := json.Marshal(map[string]any{
 		"quotaRecords": quotas,
 		"history":      history,
+		"accounts":     accounts,
 		"source":       source,
 		"sourceError":  sourceError,
 	})
 	if err != nil {
-		return map[string]any{"quotaRecords": []any{}, "history": map[string]any{}, "source": "file", "sourceError": err.Error()}, nil
+		return map[string]any{"quotaRecords": []any{}, "history": map[string]any{}, "accounts": []any{}, "source": "file", "sourceError": err.Error()}, nil
 	}
 	dataCache = payload
 	dataAt = time.Now()

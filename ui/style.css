@@ -221,11 +221,9 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
   .select-wrap { flex: 1; min-width: 0; }
   .provider-select { width: 100%; max-width: none; font-size: 12px; padding: 3px 26px 3px 8px; }
   .select-wrap::after { right: 10px; }
-  /* 手机宽度自动切单行：藏到期时刻/重置小字，只留 badge，行更矮 */
-  .cd-abs { display: none; }
   .grid th.col-total, .grid td.col-total { width: 64px; }
   .grid th.col-loss, .grid td.col-loss { width: 62px; }
-  .grid th.col-cd, .grid td.col-cd { width: 92px; }
+  .grid th.col-cd, .grid td.col-cd { width: 100px; }
 }
 
 @media (max-width: 420px) {
@@ -234,7 +232,7 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
   .badge { padding: 1px 5px; font-size: 10.5px; }
   .grid th.col-total, .grid td.col-total { width: 60px; padding-left: 4px; padding-right: 4px; }
   .grid th.col-loss, .grid td.col-loss { width: 58px; }
-  .grid th.col-cd, .grid td.col-cd { width: 88px; }
+  .grid th.col-cd, .grid td.col-cd { width: 98px; }
   .group-cd { gap: 4px; }
   .pin-btn { width: 16px; height: 16px; }
 }

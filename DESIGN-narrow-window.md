@@ -211,3 +211,11 @@
 - `lib/report.mjs`：报告新增 `accounts` 入参，输出每个账号 `preferred` 布尔；按 `pin` 或 user/label/alias（含快照键后半段）匹配，兼容网关与 `quotas.json` 兜底两种账号标识
 - 桌面版 `desktop/src/main.go` + `boot.js`：同样拉取 `/v1/magpie/accounts`（失败退回 `logins.json`）并传入 `buildExpiryReport`
 - UI：不显示文字标记；首选账号前的圆点用绿色 `.dot.pref`，其他账号用主题蓝 `.dot.ok`；新增 `--ok` 浅深两套绿色变量；已验证 320–1200px 无横向溢出
+
+
+---
+
+# 追加 12：供应商下拉去掉账号数字
+
+- 下拉选项只保留「全部 / 供应商名」，不再拼 `(账号数)`，避免窄窗下拉文字换行/挤不下
+- `renderProviderFilter` 的 option 签名同步去掉 `count`；选中持久化行为不变

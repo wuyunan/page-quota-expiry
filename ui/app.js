@@ -264,7 +264,7 @@ function pinButton(provider, pinned) {
   return box;
 }
 
-// 供应商下拉筛选：全部 + 每个供应商（带账号数）。选中项持久化到 prefs.json。
+// 供应商下拉筛选：全部 + 每个供应商。选中项持久化到 prefs.json。
 // 选项内容不变时不重写 <select>，避免页面定时刷新把用户正在展开的下拉菜单合上。
 let filterSignature = "";
 function renderProviderFilter(groups) {
@@ -278,8 +278,8 @@ function renderProviderFilter(groups) {
   wrap.hidden = false;
   if (activeProvider && !groups.some((g) => g.provider === activeProvider)) activeProvider = "";
   const items = [
-    { id: "", label: t.allProviders, count: groups.reduce((n, g) => n + g.accounts.length, 0) },
-    ...groups.map((g) => ({ id: g.provider, label: g.providerName || g.provider, count: g.accounts.length })),
+    { id: "", label: t.allProviders },
+    ...groups.map((g) => ({ id: g.provider, label: g.providerName || g.provider })),
   ];
   const signature = JSON.stringify(items);
   if (signature !== filterSignature) {
@@ -288,7 +288,7 @@ function renderProviderFilter(groups) {
       ...items.map((it) => {
         const opt = document.createElement("option");
         opt.value = it.id;
-        opt.textContent = `${it.label} (${it.count})`;
+        opt.textContent = it.label;
         return opt;
       }),
     );

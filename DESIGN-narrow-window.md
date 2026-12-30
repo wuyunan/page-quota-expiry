@@ -116,3 +116,23 @@
 - `ui/index.html`：`<nav id="provider-tabs">` + 「更多」按钮 → `.filter`（`供应商` 标签 + 原生 `<select id="provider-filter">`）
 - `ui/app.js`：`renderTabs` → `renderProviderFilter`；选项为「全部 (账号总数)」+ 各供应商（名称 + 账号数），沿用 `activeProvider` 与 `prefs.json` 的 `provider` 字段；选项内容不变时不重建 `<option>`，避免定时刷新把用户展开的下拉菜单合上；去掉两行折叠与 resize 重排逻辑
 - `ui/style.css`：删除 `.tabs` / `.tab` / `.tab-count` / `.tab-more`，新增 `.filter` / `.provider-select`（自绘下拉箭头，窄窗整行铺满）
+
+
+---
+
+# 追加 4：宽度驱动单行/双行自适应 + 表格防溢出
+
+## 为什么
+
+手动「单行 | 双行」分段控件和窗口宽度无关：手机/小平板上要么被隐藏、要么停在旧偏好；
+6 列布局在 600px 左右会横向溢出，4 列在 390px 下也会挤出右侧列。
+
+## 改了什么
+
+- 去掉头部「单行 | 双行」分段控件和 `prefs.json` 的 `single` 读写（宿主接口保留兼容，`provider` 继续持久化）
+- 断点统一到 `760px`：
+  - **>760px（桌面/横屏平板）**：6 列双行，显示到期时刻小字
+  - **≤760px（小平板/手机）**：4 列紧凑（账号 | 总剩余 | 将损失 | 到期倒计时），今日已用/日 tokens 收进账号小字；`table-layout: fixed`，总剩余/将损失/倒计时固定列宽
+  - **≤560px（手机）**：自动单行，隐藏 `.cd-abs`（到期时刻/重置小字），只留 badge；概览只留两项
+  - **≤420px**：进一步收紧 padding 和列宽，360px 仍不横向溢出
+- 展开明细的 `colSpan` 按断点切 4/6，窗口跨断点缩放时重渲染；`.detail` 自己横向滚动，窄屏不撑破外层表格

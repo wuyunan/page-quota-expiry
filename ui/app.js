@@ -9,21 +9,12 @@ const expanded = new Set();
 const collapsedGroups = new Set();
 // 供应商下拉筛选：空串=全部；其余为 provider id。选中项随 prefs.json 持久化。
 let activeProvider = "";
-// 行密度：单行藏倒计时下方的小字（到期时刻 / tokens 重置），行更矮。
-// 正式存储是宿主的 prefs.json（桌面版 LocalAppData，插件版 magpie 配置目录）；
-// localStorage 只是浏览器直开时的即时兜底（WebView2 里可能直接抛错）。
-let singleLine = false;
-const singleForced = query.get("single") === "1"; // ?single=1 只固定本次视图，不写盘
-try { singleLine = localStorage.getItem("qe-single-line") === "1"; } catch {}
-if (singleForced) singleLine = true;
 
 const words = {
   en: {
     heading: "Quota expiry",
     refresh: "Refresh",
     refreshing: "Refreshing…",
-    oneLine: "Single",
-    twoLines: "Double",
     allProviders: "All",
     providerLabel: "Provider",
     connecting: "Connecting to the service…",
@@ -64,8 +55,6 @@ const words = {
     heading: "积分到期",
     refresh: "刷新",
     refreshing: "刷新中…",
-    oneLine: "单行",
-    twoLines: "双行",
     allProviders: "全部",
     providerLabel: "供应商",
     connecting: "正在连接服务…",
@@ -109,6 +98,8 @@ const t = words[lang];
 const locale = lang === "zh" ? "zh-CN" : "en-US";
 
 const $ = (id) => document.getElementById(id);
+// 与 CSS 的紧凑四列断点同步（≤760px 隐藏 今日已用/日 tokens 两列）。
+const compactMQ = window.matchMedia("(max-width: 760px)");
 
 function fmtAmount(n) {
   if (!Number.isFinite(n) || n <= 0) return t.none;
@@ -201,7 +192,6 @@ function labels() {
   $("heading").textContent = t.heading;
   $("refresh").textContent = t.refresh;
   $("provider-filter-label").textContent = t.providerLabel;
-  applyDensity();
   $("th-account").textContent = t.account;
   $("th-todayused").textContent = t.todayUsed;
   $("th-tokens").textContent = t.tokensCol;
@@ -522,7 +512,7 @@ function render(now = Date.now()) {
 
     const detailRow = el("tr", "detail-row");
     const detailCell = el("td");
-    detailCell.colSpan = 6;
+    detailCell.colSpan = compactMQ.matches ? 4 : 6;
     const box = el("div", "detail");
     const table = el("table");
     const head = el("thead");
@@ -621,11 +611,9 @@ async function load(force, attempt = 0) {
 labels();
 // 读宿主偏好：桌面版走 __getPrefs，插件版走 /api/prefs。
 async function loadPrefsFromHost() {
-  if (singleForced) return;
   try {
     if (window.__getPrefs) {
       const p = await window.__getPrefs();
-      if (p && typeof p.single === "boolean") { singleLine = p.single; applyDensity(); }
       if (p && typeof p.provider === "string") activeProvider = p.provider;
       if (report) render();
       return;
@@ -635,43 +623,23 @@ async function loadPrefsFromHost() {
     if (res.status === 404) res = await fetch("/api/prefs", { headers });
     if (!res.ok) return;
     const p = await res.json();
-    if (typeof p.single === "boolean") { singleLine = p.single; applyDensity(); }
     if (typeof p.provider === "string") activeProvider = p.provider;
     if (report) render();
   } catch {}
 }
-// 存宿主偏好；localStorage 顺带写一份，浏览器直开也能记住。
+// 存宿主偏好（供应商筛选）。
 async function savePrefs() {
-  try { localStorage.setItem("qe-single-line", singleLine ? "1" : "0"); } catch {}
   try {
-    if (window.__setPrefs) return await window.__setPrefs(singleLine, activeProvider);
-    const init = { method: "POST", headers: { "x-magpie-expiry-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ single: singleLine, provider: activeProvider }) };
+    if (window.__setPrefs) return await window.__setPrefs(false, activeProvider);
+    const init = { method: "POST", headers: { "x-magpie-expiry-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ provider: activeProvider }) };
     let res = await fetch("api/prefs", init);
     if (res.status === 404) res = await fetch("/api/prefs", init);
   } catch {}
 }
-// 单行/双行切换：单行藏小字，行更矮；记住选择。分段控件，当前项高亮。
-function applyDensity() {
-  document.querySelector(".table-wrap").classList.toggle("single", singleLine);
-  for (const b of $("density").querySelectorAll("button")) {
-    const isSingle = b.dataset.mode === "single";
-    b.textContent = isSingle ? t.oneLine : t.twoLines;
-    b.classList.toggle("on", isSingle === singleLine);
-  }
-}
-$("density").addEventListener("click", (ev) => {
-  const mode = ev.target.closest("button")?.dataset.mode;
-  if (!mode) return;
-  const next = mode === "single";
-  if (next === singleLine) return;
-  singleLine = next;
-  if (!singleForced) savePrefs();
-  applyDensity();
-});
-applyDensity();
 loadPrefsFromHost();
 $("refresh").addEventListener("click", () => load(true));
 load(false);
+compactMQ.addEventListener("change", () => { if (report) render(); });
 // 每 30 秒用本地时间重算倒计时（不动数据）；每 5 分钟拉一次新数据。
 setInterval(() => render(), 30000);
 setInterval(() => load(false), 300000);

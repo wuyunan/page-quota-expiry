@@ -46,6 +46,8 @@ const words = {
     noteSource: "Source: magpie's local quota snapshot via the gateway (/v1/magpie/quotas?kept=1). No vendor is contacted; countdowns are recomputed locally every 30 s.",
     pin: "Pin to top",
     unpin: "Unpin",
+    gToday: "Today",
+    gTotal: "Left",
   },
   zh: {
     heading: "积分到期",
@@ -82,6 +84,8 @@ const words = {
     noteSource: "数据源：magpie 本机的额度快照（网关 /v1/magpie/quotas?kept=1）。不联系任何厂商；倒计时每 30 秒本地重算。",
     pin: "置顶",
     unpin: "取消置顶",
+    gToday: "今日",
+    gTotal: "剩余",
   },
 };
 
@@ -90,8 +94,6 @@ const t = words[lang];
 const locale = lang === "zh" ? "zh-CN" : "en-US";
 
 const $ = (id) => document.getElementById(id);
-// 与 CSS 的紧凑四列断点同步（≤760px 隐藏 今日已用/日 tokens 两列）。
-const compactMQ = window.matchMedia("(max-width: 760px)");
 
 function fmtAmount(n) {
   if (!Number.isFinite(n) || n <= 0) return t.none;
@@ -184,12 +186,6 @@ function labels() {
   $("heading").textContent = t.heading;
   $("refresh").textContent = t.refresh;
   $("provider-filter-label").textContent = t.providerLabel;
-  $("th-account").textContent = t.account;
-  $("th-todayused").textContent = t.todayUsed;
-  $("th-tokens").textContent = t.tokensCol;
-  $("th-total").textContent = t.totalLeft;
-  $("th-runsout").textContent = t.runsout;
-  $("th-countdown").textContent = t.countdown;
   document.title = t.heading;
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
 }
@@ -300,12 +296,173 @@ $("provider-filter").addEventListener("change", (ev) => {
   render();
 });
 
+function renderGroupSummary(group, now) {
+  const sum = el("div", "group-summary");
+  const first = group.accounts.find((a) => a.soonest) || null;
+
+  const addStat = (label, value, muted) => {
+    const item = el("span", "gs-item");
+    item.appendChild(el("span", "gs-k", label));
+    item.appendChild(el("span", "gs-v" + (muted ? " muted" : ""), value));
+    sum.appendChild(item);
+  };
+
+  const todaySum = group.accounts.reduce(
+    (s, a) => s + (a.todayUsed && Number.isFinite(a.todayUsed.credits) ? a.todayUsed.credits : 0),
+    0,
+  );
+  addStat(t.gToday, todaySum > 0 ? fmtAmount(todaySum) : t.none, !(todaySum > 0));
+
+  // 总剩余：同单位才算合计，混单位（credits / tokens）就不硬加，留 —
+  const totals = group.accounts.map((a) => a.total).filter(Boolean);
+  const groupUnit = totals.length && totals.every((x) => x.unit === totals[0].unit) ? totals[0].unit : "";
+  addStat(
+    t.gTotal,
+    groupUnit ? Math.round(totals.reduce((s, x) => s + x.remaining, 0)).toLocaleString(locale) : t.none,
+    !groupUnit,
+  );
+
+  const hasLoss = first && first.soonest.runsOut != null;
+  addStat(t.runsout, hasLoss ? fmtAmount(first.soonest.runsOut) : t.none, !hasLoss);
+
+  if (first) {
+    sum.appendChild(el("span", "badge " + badgeClass(expiresMsOf(first.soonest, now)), fmtCountdown(expiresMsOf(first.soonest, now))));
+  }
+  return sum;
+}
+
+function renderWindowDetail(acc) {
+  const detail = el("div", "detail");
+  detail.addEventListener("click", (ev) => ev.stopPropagation());
+  const list = el("div", "window-list");
+  for (const w of acc.windows || []) {
+    const item = el("div", "window-item");
+    item.appendChild(el("div", "window-name", w.name || t.detailWindow));
+    const fields = el("div", "window-fields");
+    const addField = (label, value, cls) => {
+      const f = el("div", "wf" + (cls ? " " + cls : ""));
+      f.appendChild(el("span", "wf-k", label));
+      f.appendChild(el("span", "wf-v", value));
+      fields.appendChild(f);
+    };
+    // 额度口径与 magpie 面板一致：显示剩余（limit - 已用）/ 总额，而不是已用 / 总额
+    const left = w.limit != null && w.amount != null ? Math.max(0, w.limit - w.amount) : null;
+    addField(t.detailLeft, left != null ? `${fmtAmount(left)} / ${fmtAmount(w.limit)}` : (w.display || t.none));
+    addField(t.detailRemaining, w.remaining != null ? Number(w.remaining).toFixed(0) + "%" : t.none);
+    addField(t.detailReset, w.resetsAt ? fmtTime(w.resetsAt) : t.none);
+    addField(t.detailExpiry, w.runsOutAt ? fmtTime(w.runsOutAt) + (w.overdue ? ` (${t.overdue})` : "") : t.none, w.overdue ? "over" : "");
+    addField(t.detailRunsOut, w.runsOut != null ? fmtAmount(w.runsOut) : t.none);
+    item.appendChild(fields);
+    list.appendChild(item);
+  }
+  if (!list.childNodes.length) list.appendChild(el("div", "window-empty", t.none));
+  detail.appendChild(list);
+  return detail;
+}
+
+function renderCard(acc, now) {
+  const card = el("article", "card" + (acc.soonest ? "" : " muted-card"));
+  if (expanded.has(acc.key)) card.classList.add("expanded");
+
+  const ident = identityOf(acc);
+  const head = el("div", "card-head");
+  const name = el("div", "account");
+  name.appendChild(el("span", "dot " + (acc.soonest ? "ok" : "none")));
+  name.appendChild(el("span", "nm", shortenId(ident.id)));
+  head.appendChild(name);
+
+  const ms = expiresMsOf(acc.soonest, now);
+  const expiry = el("div", "card-expiry");
+  if (ms != null) {
+    // 窗口名不单独占一列，放进倒计时 badge 的悬停提示
+    const badge = el("span", "badge " + badgeClass(ms), fmtCountdown(ms));
+    if (acc.soonest.window) badge.title = acc.soonest.window;
+    expiry.appendChild(badge);
+    expiry.appendChild(el("span", "cd-abs", fmtShortTime(acc.soonest.expiresAt)));
+  } else {
+    expiry.appendChild(el("span", "cd-abs", t.none));
+  }
+  head.appendChild(expiry);
+  card.appendChild(head);
+
+  const meta = el("div", "card-meta");
+  if (ident.name) meta.appendChild(el("span", "account-sub", shortenId(ident.name)));
+  if (acc.checkin) {
+    meta.appendChild(el("span", "chip" + (acc.checkin.done ? " ok" : ""), acc.checkin.done ? t.checkinDone : t.checkinUndone));
+  }
+  if (meta.childNodes.length) card.appendChild(meta);
+
+  const metrics = el("div", "metrics");
+
+  const todayMetric = el("div", "metric");
+  todayMetric.appendChild(el("div", "m-label", t.todayUsed));
+  if (acc.todayUsed && Number.isFinite(acc.todayUsed.credits) && acc.todayUsed.credits > 0) {
+    const unit = acc.todayUsed.unit ? " " + acc.todayUsed.unit : "";
+    const value = el("div", "m-value");
+    value.appendChild(el("span", "total-num", fmtAmount(acc.todayUsed.credits)));
+    if (unit) value.appendChild(el("span", "total-unit", unit));
+    if (acc.todayUsed.source === "history") todayMetric.title = "≈（按额度读数历史估算）";
+    todayMetric.appendChild(value);
+  } else {
+    const value = el("div", "m-value muted", t.none);
+    todayMetric.appendChild(value);
+  }
+  metrics.appendChild(todayMetric);
+
+  // 每日 token 上限：迷你进度条 + 百分比，跑满表示被 24h 限制卡住（99.95% 以上按满算）
+  const tokensMetric = el("div", "metric");
+  tokensMetric.appendChild(el("div", "m-label", t.tokensCol));
+  const dt = acc.dailyTokens;
+  if (dt) {
+    const full = Math.round(dt.used) >= 100;
+    const value = el("div", "m-value");
+    const meter = el("div", "meter" + (full ? " full" : dt.used >= 90 ? " near" : ""));
+    meter.style.setProperty("--w", Math.min(100, dt.used) + "%");
+    meter.appendChild(el("div", "meter-fill"));
+    value.appendChild(meter);
+    value.appendChild(el("span", "meter-pct", full ? t.tokensFull : Math.round(dt.used) + "%"));
+    tokensMetric.appendChild(value);
+    // 接近满/已满才显示重置时刻：什么时候解除 24h 限制
+    if ((full || dt.used >= 90) && dt.resetsAt) {
+      tokensMetric.appendChild(el("div", "metric-note", `${fmtShortTime(dt.resetsAt)} ${lang === "zh" ? "重置" : "reset"}`));
+    }
+    const reset = dt.resetsAt ? fmtTime(dt.resetsAt) : "";
+    tokensMetric.title = `${dt.window}\n${(dt.amount ?? 0).toLocaleString(locale)} / ${dt.limit != null ? dt.limit.toLocaleString(locale) : "?"} tokens${reset ? " · " + reset + " " + (lang === "zh" ? "重置" : "reset") : ""}`;
+  } else {
+    tokensMetric.appendChild(el("div", "m-value muted", t.none));
+  }
+  metrics.appendChild(tokensMetric);
+
+  const totalMetric = el("div", "metric");
+  totalMetric.appendChild(el("div", "m-label", t.totalLeft));
+  if (acc.total) totalMetric.appendChild(el("div", "m-value", fmtAmount(acc.total.remaining)));
+  else totalMetric.appendChild(el("div", "m-value muted", t.none));
+  metrics.appendChild(totalMetric);
+
+  const lossMetric = el("div", "metric loss");
+  lossMetric.appendChild(el("div", "m-label", t.runsout));
+  const loss = acc.soonest && acc.soonest.runsOut != null ? fmtAmount(acc.soonest.runsOut) : t.none;
+  lossMetric.appendChild(el("div", "m-value" + (loss === t.none ? " muted" : ""), loss));
+  metrics.appendChild(lossMetric);
+
+  card.appendChild(metrics);
+
+  if (expanded.has(acc.key)) card.appendChild(renderWindowDetail(acc));
+
+  card.addEventListener("click", () => {
+    if (expanded.has(acc.key)) expanded.delete(acc.key);
+    else expanded.add(acc.key);
+    render(now);
+  });
+  return card;
+}
+
 function render(now = Date.now()) {
   if (!report) return;
   $("stamp").textContent = t.updated(new Date(report.generatedAt).toLocaleTimeString(locale, { hour12: false }));
 
-  const tbody = $("rows");
-  tbody.innerHTML = "";
+  const host = $("groups");
+  host.innerHTML = "";
   const accounts = report.accounts || [];
   const empty = $("empty");
   empty.hidden = accounts.length > 0;
@@ -329,206 +486,36 @@ function render(now = Date.now()) {
 
   for (const group of groups) {
     if (activeProvider && group.provider !== activeProvider) continue;
-    // 组头按列排布：各段落进与明细行相同的列，左右对齐跟着表走
-    const groupRow = el("tr", "group-row");
-    if ((report.pins || []).includes(group.provider)) groupRow.classList.add("pinned");
-    const headName = el("td", "group-cell-name");
-    const headInner = el("div", "group-head");
-    headInner.appendChild(el("span", "group-caret", collapsedGroups.has(group.provider) ? "▸" : "▾"));
-    headInner.appendChild(el("span", "group-name", group.providerName || group.provider));
-    // 图钉跟着组名走：放在倒计时列最右边会跟那颗 badge 混在一起
-    headInner.appendChild(pinButton(group.provider, (report.pins || []).includes(group.provider)));
-    headName.appendChild(headInner);
-    groupRow.appendChild(headName);
+    const pinned = (report.pins || []).includes(group.provider);
+    const section = el("section", "group" + (pinned ? " pinned" : ""));
+    const collapsed = collapsedGroups.has(group.provider);
 
-    const first = group.accounts.find((a) => a.soonest) || null;
-
-    const todaySum = group.accounts.reduce(
-      (s, a) => s + (a.todayUsed && Number.isFinite(a.todayUsed.credits) ? a.todayUsed.credits : 0),
-      0,
-    );
-    const todayCell = el("td", "num col-today");
-    if (todaySum > 0) todayCell.textContent = fmtAmount(todaySum);
-    else { todayCell.textContent = "—"; todayCell.classList.add("muted"); }
-    groupRow.appendChild(todayCell);
-
-    groupRow.appendChild(el("td", "num col-tokens")); // 日 tokens：组级无单一含义，留空
-
-    // 总剩余：同单位才算合计，混单位（credits / tokens）就不硬加，留 —
-    const totals = group.accounts.map((a) => a.total).filter(Boolean);
-    const groupUnit = totals.length && totals.every((x) => x.unit === totals[0].unit) ? totals[0].unit : "";
-    const totalCell = el("td", "num col-total");
-    if (groupUnit) {
-      totalCell.appendChild(el("span", "total-num", Math.round(totals.reduce((s, x) => s + x.remaining, 0)).toLocaleString(locale)));
-    } else {
-      totalCell.textContent = "—";
-      totalCell.classList.add("muted");
-    }
-    groupRow.appendChild(totalCell);
-
-    const lossCell = el("td", "num col-loss");
-    if (first && first.soonest.runsOut != null) lossCell.textContent = fmtAmount(first.soonest.runsOut);
-    else { lossCell.textContent = "—"; lossCell.classList.add("muted"); }
-    groupRow.appendChild(lossCell);
-
-    const cdCell = el("td", "num col-cd");
-    const cdInner = el("div", "group-cd");
-    if (first) cdInner.appendChild(el("span", "badge " + badgeClass(expiresMsOf(first.soonest, now)), fmtCountdown(expiresMsOf(first.soonest, now))));
-    cdCell.appendChild(cdInner);
-    groupRow.appendChild(cdCell);
-
-    groupRow.addEventListener("click", () => {
-      if (collapsedGroups.has(group.provider)) collapsedGroups.delete(group.provider);
-      else collapsedGroups.add(group.provider);
-      render(now);
-    });
-    if (!activeProvider) tbody.appendChild(groupRow);
-
-    if (!activeProvider && collapsedGroups.has(group.provider)) continue;
-
-    for (const acc of group.accounts) {
-    const row = el("tr", "model-row");
-    if (!acc.soonest) row.classList.add("muted-row");
-
-    const cell = el("td", "col-model");
-    const ident = identityOf(acc);
-    const name = el("div", "account");
-    const dot = el("span", "dot " + (acc.soonest ? "ok" : "none"));
-    name.appendChild(dot);
-    const primary = el("span", "nm", shortenId(ident.id));
-    name.appendChild(primary);
-    cell.appendChild(name);
-
-    const status = el("div", "account-status");
-    if (acc.checkin) {
-      status.appendChild(el("span", "chip" + (acc.checkin.done ? " ok" : ""), acc.checkin.done ? t.checkinDone : t.checkinUndone));
+    // 筛选到单一供应商时不再显示组头，直接铺卡片（和旧表格一致）。
+    if (!activeProvider) {
+      const header = el("div", "group-head");
+      const main = el("div", "group-head-main");
+      main.appendChild(el("span", "group-caret", collapsed ? "▸" : "▾"));
+      main.appendChild(el("span", "group-name", group.providerName || group.provider));
+      main.appendChild(pinButton(group.provider, pinned));
+      header.appendChild(main);
+      header.appendChild(renderGroupSummary(group, now));
+      header.addEventListener("click", () => {
+        if (collapsedGroups.has(group.provider)) collapsedGroups.delete(group.provider);
+        else collapsedGroups.add(group.provider);
+        render(now);
+      });
+      section.appendChild(header);
     }
 
-    // 紧凑布局（≤760px）才显示的小字：把被隐藏的列（今日已用、日 tokens）压进账号格。
-    // 和名字/签到 chip 包进同一个 account-meta，手机上和第二行并排/换行，不单独多占一行。
-    const sub = el("div", "row-sub");
-    if (acc.todayUsed && Number.isFinite(acc.todayUsed.credits) && acc.todayUsed.credits > 0) {
-      const used = fmtAmount(acc.todayUsed.credits);
-      const unit = acc.todayUsed.unit ? " " + acc.todayUsed.unit : "";
-      const today = el("span", null, `${t.subToday} ${used}${unit}`);
-      if (acc.todayUsed.source === "history") today.title = "≈（按额度读数历史估算）";
-      sub.appendChild(today);
+    if (!activeProvider && collapsed) {
+      host.appendChild(section);
+      continue;
     }
-    if (acc.dailyTokens) {
-      const full = Math.round(acc.dailyTokens.used) >= 100;
-      sub.appendChild(el("span", full ? "rs-full" : null, `${t.subDay} ${full ? t.tokensFull : Math.round(acc.dailyTokens.used) + "%"}`));
-    }
-    const meta = el("div", "account-meta");
-    if (status.childNodes.length) meta.appendChild(status);
-    if (ident.name) meta.appendChild(el("div", "account-sub", shortenId(ident.name)));
-    if (sub.childNodes.length) meta.appendChild(sub);
-    if (meta.childNodes.length) cell.appendChild(meta);
-    row.appendChild(cell);
 
-    const usedToday = el("td", "num col-today");
-    if (acc.todayUsed && Number.isFinite(acc.todayUsed.credits) && acc.todayUsed.credits > 0) {
-      const unit = acc.todayUsed.unit ? " " + acc.todayUsed.unit : "";
-      usedToday.appendChild(el("span", "total-num", fmtAmount(acc.todayUsed.credits)));
-      if (unit) usedToday.appendChild(el("span", "total-unit", unit));
-      if (acc.todayUsed.source === "history") usedToday.title = "≈（按额度读数历史估算）";
-    } else {
-      usedToday.textContent = "—";
-      usedToday.classList.add("muted");
-    }
-    row.appendChild(usedToday);
-
-    // 每日 token 上限：迷你进度条 + 百分比，跑满表示被 24h 限制卡住（99.95% 以上按满算）
-    const tokensCell = el("td", "num col-tokens");
-    const dt = acc.dailyTokens;
-    if (dt) {
-      const full = Math.round(dt.used) >= 100;
-      const meter = el("div", "meter" + (full ? " full" : dt.used >= 90 ? " near" : ""));
-      meter.style.setProperty("--w", Math.min(100, dt.used) + "%");
-      meter.appendChild(el("div", "meter-fill"));
-      tokensCell.appendChild(meter);
-      tokensCell.appendChild(el("span", "meter-pct", full ? t.tokensFull : Math.round(dt.used) + "%"));
-      // 接近满/已满才显示重置时刻：什么时候解除 24h 限制
-      if ((full || dt.used >= 90) && dt.resetsAt) {
-        tokensCell.appendChild(el("div", "cd-abs", `${fmtShortTime(dt.resetsAt)} ${lang === "zh" ? "重置" : "reset"}`));
-      }
-      const reset = dt.resetsAt ? fmtTime(dt.resetsAt) : "";
-      tokensCell.title = `${dt.window}\n${(dt.amount ?? 0).toLocaleString(locale)} / ${dt.limit != null ? dt.limit.toLocaleString(locale) : "?"} tokens${reset ? " · " + reset + " " + (lang === "zh" ? "重置" : "reset") : ""}`;
-    } else {
-      tokensCell.textContent = t.none;
-      tokensCell.classList.add("muted");
-    }
-    row.appendChild(tokensCell);
-
-    const total = el("td", "num col-total");
-    if (acc.total) {
-      total.appendChild(el("span", "total-num", fmtAmount(acc.total.remaining)));
-    } else {
-      total.textContent = t.none;
-    }
-    row.appendChild(total);
-
-    const runsOut = el("td", "num col-loss", acc.soonest && acc.soonest.runsOut != null ? fmtAmount(acc.soonest.runsOut) : t.none);
-    row.appendChild(runsOut);
-
-    const ms = expiresMsOf(acc.soonest, now);
-    const cd = el("td", "num col-cd");
-    if (ms != null) {
-      // 窗口名不再单独占一列，放进倒计时 badge 的悬停提示
-      const badge = el("span", "badge " + badgeClass(ms), fmtCountdown(ms));
-      if (acc.soonest.window) badge.title = acc.soonest.window;
-      cd.appendChild(badge);
-      const abs = el("div", "cd-abs", fmtShortTime(acc.soonest.expiresAt));
-      cd.appendChild(abs);
-    } else {
-      cd.textContent = t.none;
-    }
-    row.appendChild(cd);
-
-    row.addEventListener("click", () => {
-      if (expanded.has(acc.key)) expanded.delete(acc.key);
-      else expanded.add(acc.key);
-      render(now);
-    });
-    tbody.appendChild(row);
-
-    if (!expanded.has(acc.key)) continue;
-
-    const detailRow = el("tr", "detail-row");
-    const detailCell = el("td");
-    detailCell.colSpan = compactMQ.matches ? 4 : 6;
-    const box = el("div", "detail");
-    const table = el("table");
-    const head = el("thead");
-    const headRow = el("tr");
-    headRow.appendChild(el("th", null, t.detailWindow));
-    headRow.appendChild(el("th", "num", t.detailLeft));
-    headRow.appendChild(el("th", "num", t.detailRemaining));
-    headRow.appendChild(el("th", "num", t.detailReset));
-    headRow.appendChild(el("th", "num", t.detailExpiry));
-    headRow.appendChild(el("th", "num", t.detailRunsOut));
-    head.appendChild(headRow);
-    table.appendChild(head);
-    const body = el("tbody");
-    for (const w of acc.windows || []) {
-      const detail = el("tr");
-      detail.appendChild(el("td", null, w.name));
-      // 额度口径与 magpie 面板一致：显示剩余（limit - 已用）/ 总额，而不是已用 / 总额
-      const left = w.limit != null && w.amount != null ? Math.max(0, w.limit - w.amount) : null;
-      const allowance = left != null ? `${fmtAmount(left)} / ${fmtAmount(w.limit)}` : (w.display || t.none);
-      detail.appendChild(el("td", "num", allowance));
-      detail.appendChild(el("td", "num", w.remaining != null ? Number(w.remaining).toFixed(0) + "%" : t.none));
-      detail.appendChild(el("td", "num", w.resetsAt ? fmtTime(w.resetsAt) : t.none));
-      const exp = el("td", "num" + (w.overdue ? " over" : ""), w.runsOutAt ? fmtTime(w.runsOutAt) + (w.overdue ? ` (${t.overdue})` : "") : t.none);
-      detail.appendChild(exp);
-      detail.appendChild(el("td", "num", w.runsOut != null ? fmtAmount(w.runsOut) : t.none));
-      body.appendChild(detail);
-    }
-    table.appendChild(body);
-    box.appendChild(table);
-    detailCell.appendChild(box);
-    detailRow.appendChild(detailCell);
-    tbody.appendChild(detailRow);
-    }
+    const cards = el("div", "cards");
+    for (const acc of group.accounts) cards.appendChild(renderCard(acc, now));
+    section.appendChild(cards);
+    host.appendChild(section);
   }
 
   const note = $("note");
@@ -622,7 +609,6 @@ async function savePrefs() {
 loadPrefsFromHost();
 $("refresh").addEventListener("click", () => load(true));
 load(false);
-compactMQ.addEventListener("change", () => { if (report) render(); });
 // 每 30 秒用本地时间重算倒计时（不动数据）；每 5 分钟拉一次新数据。
 setInterval(() => render(), 30000);
 setInterval(() => load(false), 300000);

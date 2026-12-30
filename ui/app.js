@@ -18,18 +18,14 @@ const words = {
     allProviders: "All",
     providerLabel: "Provider",
     connecting: "Connecting to the service…",
-    nearest: "Nearest expiry",
     todayUsed: "Used today",
     tokensCol: "Day tokens",
     tokensFull: "full",
+    subToday: "Today",
     subDay: "day",
     subLeft: "left",
     checkinDone: "Checked in",
     checkinUndone: "Not checked in",
-    horizon: (n) => `Expiring in ${n} days`,
-    accountsCount: (n) => `${n} ${n === 1 ? "account" : "accounts"}`,
-    packsCount: (n) => `${n} ${n === 1 ? "pack" : "packs"}`,
-    loss: (n) => `Would be lost in ${n} days`,
     account: "Account",
     totalLeft: "Total left",
     runsout: "Would lose",
@@ -58,18 +54,14 @@ const words = {
     allProviders: "全部",
     providerLabel: "供应商",
     connecting: "正在连接服务…",
-    nearest: "最近到期",
     todayUsed: "今日已用",
     tokensCol: "日 tokens",
     tokensFull: "满",
+    subToday: "今",
     subDay: "日",
     subLeft: "余",
     checkinDone: "今日已签",
     checkinUndone: "今日未签",
-    horizon: (n) => `${n} 天内到期`,
-    accountsCount: (n) => `${n} 个账号`,
-    packsCount: (n) => `${n} 笔积分`,
-    loss: (n) => `${n} 天内将损失`,
     account: "账号",
     totalLeft: "总剩余",
     runsout: "将损失",
@@ -310,23 +302,6 @@ $("provider-filter").addEventListener("change", (ev) => {
 
 function render(now = Date.now()) {
   if (!report) return;
-  const s = report.summary || {};
-  const nearestIn = expiresMsOf(s.nearest, now);
-  const nearestValue = $("nearest");
-  nearestValue.textContent = fmtCountdown(nearestIn);
-  nearestValue.className = "stat-value" + (badgeClass(nearestIn) === "urgent" ? " urgent" : badgeClass(nearestIn) === "soon" ? " warn" : "");
-  $("nearest-note").textContent = s.nearest ? `${s.nearest.window}` : "";
-  const horizonDays = report.horizonDays || 7;
-  $("label-nearest").textContent = t.nearest;
-  $("label-horizon").textContent = t.horizon(horizonDays);
-  $("label-loss").textContent = t.loss(horizonDays);
-  $("horizon").textContent = t.accountsCount(s.accountsInHorizon ?? 0);
-  $("horizon-note").textContent = t.packsCount(s.windowsInHorizon ?? 0);
-  const lossValue = $("loss");
-  const loss = s.runsOutInHorizon || 0;
-  lossValue.textContent = fmtAmount(loss);
-  lossValue.className = "stat-value" + (loss > 0 ? " warn" : "");
-
   $("stamp").textContent = t.updated(new Date(report.generatedAt).toLocaleTimeString(locale, { hour12: false }));
 
   const tbody = $("rows");
@@ -432,9 +407,16 @@ function render(now = Date.now()) {
 
     if (ident.name) cell.appendChild(el("div", "account-sub", shortenId(ident.name)));
 
-    // 窄窗（≤560px）才显示的一行小字：把被隐藏的列（日 tokens、总剩余）压进账号格。
-    // 将损失有独立列，这里不再重复；剩余百分比已去掉（没有决策价值）。
+    // 紧凑布局（≤760px）才显示的一行小字：把被隐藏的列（今日已用、日 tokens）压进账号格。
+    // 将损失和总剩余仍有独立列，这里不重复。
     const sub = el("div", "row-sub");
+    if (acc.todayUsed && Number.isFinite(acc.todayUsed.credits) && acc.todayUsed.credits > 0) {
+      const used = fmtAmount(acc.todayUsed.credits);
+      const unit = acc.todayUsed.unit ? " " + acc.todayUsed.unit : "";
+      const today = el("span", null, `${t.subToday} ${used}${unit}`);
+      if (acc.todayUsed.source === "history") today.title = "≈（按额度读数历史估算）";
+      sub.appendChild(today);
+    }
     if (acc.dailyTokens) {
       const full = Math.round(acc.dailyTokens.used) >= 100;
       sub.appendChild(el("span", full ? "rs-full" : null, `${t.subDay} ${full ? t.tokensFull : Math.round(acc.dailyTokens.used) + "%"}`));
@@ -443,7 +425,7 @@ function render(now = Date.now()) {
     row.appendChild(cell);
 
     const usedToday = el("td", "num col-today");
-    if (acc.todayUsed && Number.isFinite(acc.todayUsed.credits)) {
+    if (acc.todayUsed && Number.isFinite(acc.todayUsed.credits) && acc.todayUsed.credits > 0) {
       const unit = acc.todayUsed.unit ? " " + acc.todayUsed.unit : "";
       usedToday.appendChild(el("span", "total-num", fmtAmount(acc.todayUsed.credits)));
       if (unit) usedToday.appendChild(el("span", "total-unit", unit));

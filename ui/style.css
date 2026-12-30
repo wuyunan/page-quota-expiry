@@ -72,21 +72,6 @@ button:hover { border-color: var(--accent); }
 button:active { transform: translateY(1px); }
 button:disabled { opacity: .55; cursor: default; }
 
-/* 概览压成一行：省掉三张卡的高度，列表能多显示几行。 */
-.stats {
-  flex: none; display: flex; align-items: baseline; gap: 16px; margin-bottom: 12px;
-  padding: 8px 16px; background: var(--card); border: 1px solid var(--line);
-  border-radius: 10px; overflow: hidden; white-space: nowrap;
-}
-.stat { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
-.stat + .stat { border-left: 1px solid var(--line); padding-left: 16px; }
-.stat-label { color: var(--muted); font-size: 12px; flex: none; }
-.stat-value { font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; flex: none; }
-.stat-value.urgent { color: var(--danger); }
-.stat-value.warn { color: var(--warn); }
-.stat-note { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
-.stat-note:not(:empty)::before { content: "·"; margin-right: 5px; opacity: .55; }
-
 .table-wrap {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
   background: var(--card); border: 1px solid var(--line); border-radius: 12px;
@@ -197,7 +182,8 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
 }
 
 /* 窄窗账号格第二行摘要：默认隐藏，紧凑布局下显示 */
-.row-sub { display: none; order: 9; color: var(--muted); font-size: 11.5px; gap: 8px; }
+.row-sub { display: none; order: 9; color: var(--muted); font-size: 11.5px; gap: 0 8px; flex-wrap: wrap; row-gap: 1px; }
+.row-sub > span { white-space: nowrap; }
 .row-sub .rs-full { color: var(--danger); font-weight: 600; }
 
 /* ---- 响应式：宽度驱动，无手动密度开关 ---------------------------------- */
@@ -228,9 +214,6 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
 }
 
 @media (max-width: 560px) {
-  .stat-horizon { display: none; }
-  .stats { gap: 10px; padding: 7px 10px; }
-  .stats .stat + .stat { padding-left: 10px; }
   .title h1 { font-size: 17px; }
   .actions { gap: 8px; }
   .stamp { display: none; }
@@ -247,7 +230,6 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
 
 @media (max-width: 420px) {
   .wrap { padding: 14px 10px 10px; }
-  .stat-nearest .stat-note { display: none; }
   .grid td, .grid th { padding: 8px 5px; }
   .badge { padding: 1px 5px; font-size: 10.5px; }
   .grid th.col-total, .grid td.col-total { width: 60px; padding-left: 4px; padding-right: 4px; }

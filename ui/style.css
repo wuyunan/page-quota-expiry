@@ -145,12 +145,15 @@ button:disabled { opacity: .55; cursor: default; }
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px;
   margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line);
 }
-.metric { min-width: 0; }
-.m-label { color: var(--muted); font-size: 11px; line-height: 1.4; white-space: nowrap; }
+.metrics { align-items: start; }
+.metric { min-width: 0; display: flex; flex-direction: column; }
+.m-label { color: var(--muted); font-size: 11px; line-height: 1.35; white-space: nowrap; }
 .m-value {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px;
-  margin-top: 1px; font-variant-numeric: tabular-nums; min-width: 0;
+  margin-top: 1px; min-height: 18px; line-height: 1.35;
+  font-variant-numeric: tabular-nums; min-width: 0;
 }
+.metric.expiry .m-value { font-size: 11.5px; white-space: normal; overflow-wrap: anywhere; }
 .m-value.muted { color: var(--muted); opacity: .6; }
 .metric.loss .m-value { font-weight: 600; }
 .metric.loss .m-value.muted { font-weight: 400; }
@@ -236,11 +239,11 @@ button:disabled { opacity: .55; cursor: default; }
   .group-head { padding: 7px 10px; gap: 4px 10px; }
   .group-summary { gap: 3px 8px; }
   .cards { gap: 6px; }
-  .account { gap: 6px; }
+  .account { gap: 5px; }
+  .account .nm { font-size: 12.5px; }
   .cd-abs { font-size: 10.5px; }
-  /* 手机两列卡片很窄：账号独占一行，倒计时 badge 与到期时刻在下一行并排 */
-  .card-head { flex-direction: column; align-items: stretch; gap: 4px; }
-  .card-expiry { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  /* 到期时刻已移到分割线下方，卡片顶部只剩账号 + 倒计时 badge */
+  .card-head { flex-direction: row; align-items: center; gap: 5px; }
 }
 
 @media (max-width: 560px) {
@@ -265,7 +268,7 @@ button:disabled { opacity: .55; cursor: default; }
   .metrics { gap: 5px 6px; }
   .m-label { font-size: 10.5px; }
   .m-value { font-size: 12px; }
-  .metric-note { font-size: 10px; }
+  .metric.expiry .m-value { font-size: 10.5px; white-space: normal; }
   .group-summary { font-size: 11px; }
   .group-name { font-size: 12px; }
 }

@@ -49,6 +49,7 @@ const words = {
     gToday: "Today",
     gTotal: "Left",
     backTop: "Back to top",
+    expires: "Expires",
   },
   zh: {
     heading: "积分到期",
@@ -88,6 +89,7 @@ const words = {
     gToday: "今日",
     gTotal: "剩余",
     backTop: "回到顶部",
+    expires: "到期时间",
   },
 };
 
@@ -382,7 +384,6 @@ function renderCard(acc, now) {
     const badge = el("span", "badge " + badgeClass(ms), fmtCountdown(ms));
     if (acc.soonest.window) badge.title = acc.soonest.window;
     expiry.appendChild(badge);
-    expiry.appendChild(el("span", "cd-abs", fmtShortTime(acc.soonest.expiresAt)));
   } else {
     expiry.appendChild(el("span", "cd-abs", t.none));
   }
@@ -408,34 +409,9 @@ function renderCard(acc, now) {
     if (acc.todayUsed.source === "history") todayMetric.title = "≈（按额度读数历史估算）";
     todayMetric.appendChild(value);
   } else {
-    const value = el("div", "m-value muted", t.none);
-    todayMetric.appendChild(value);
+    todayMetric.appendChild(el("div", "m-value muted", t.none));
   }
   metrics.appendChild(todayMetric);
-
-  // 每日 token 上限：迷你进度条 + 百分比，跑满表示被 24h 限制卡住（99.95% 以上按满算）
-  const tokensMetric = el("div", "metric");
-  tokensMetric.appendChild(el("div", "m-label", t.tokensCol));
-  const dt = acc.dailyTokens;
-  if (dt) {
-    const full = Math.round(dt.used) >= 100;
-    const value = el("div", "m-value");
-    const meter = el("div", "meter" + (full ? " full" : dt.used >= 90 ? " near" : ""));
-    meter.style.setProperty("--w", Math.min(100, dt.used) + "%");
-    meter.appendChild(el("div", "meter-fill"));
-    value.appendChild(meter);
-    value.appendChild(el("span", "meter-pct", full ? t.tokensFull : Math.round(dt.used) + "%"));
-    tokensMetric.appendChild(value);
-    // 接近满/已满才显示重置时刻：什么时候解除 24h 限制
-    if ((full || dt.used >= 90) && dt.resetsAt) {
-      tokensMetric.appendChild(el("div", "metric-note", `${fmtShortTime(dt.resetsAt)} ${lang === "zh" ? "重置" : "reset"}`));
-    }
-    const reset = dt.resetsAt ? fmtTime(dt.resetsAt) : "";
-    tokensMetric.title = `${dt.window}\n${(dt.amount ?? 0).toLocaleString(locale)} / ${dt.limit != null ? dt.limit.toLocaleString(locale) : "?"} tokens${reset ? " · " + reset + " " + (lang === "zh" ? "重置" : "reset") : ""}`;
-  } else {
-    tokensMetric.appendChild(el("div", "m-value muted", t.none));
-  }
-  metrics.appendChild(tokensMetric);
 
   const totalMetric = el("div", "metric");
   totalMetric.appendChild(el("div", "m-label", t.totalLeft));
@@ -448,6 +424,16 @@ function renderCard(acc, now) {
   const loss = acc.soonest && acc.soonest.runsOut != null ? fmtAmount(acc.soonest.runsOut) : t.none;
   lossMetric.appendChild(el("div", "m-value" + (loss === t.none ? " muted" : ""), loss));
   metrics.appendChild(lossMetric);
+
+  const expiryMetric = el("div", "metric expiry");
+  expiryMetric.appendChild(el("div", "m-label", t.expires));
+  if (acc.soonest && acc.soonest.expiresAt) {
+    expiryMetric.appendChild(el("div", "m-value", fmtShortTime(acc.soonest.expiresAt)));
+    expiryMetric.title = fmtTime(acc.soonest.expiresAt);
+  } else {
+    expiryMetric.appendChild(el("div", "m-value muted", t.none));
+  }
+  metrics.appendChild(expiryMetric);
 
   card.appendChild(metrics);
 

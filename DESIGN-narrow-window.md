@@ -183,3 +183,13 @@
 - 头部/筛选/页脚不再固定：移除 `body` 的 `overflow: hidden` 与 `.list-wrap` 内部滚动，改由整页自然滚动，`.wrap` 去掉 `height: 100%`
 - 新增右下角固定圆形 `#to-top` 回到顶部按钮：`scrollY ≥ 320` 才显示，点击 `window.scrollTo({ top: 0, behavior: "smooth" })`；中英文 title/aria-label 跟随语言
 - 压缩垂直空间：`.wrap` 上下 padding、`.top` / `.filter` / `.foot` 间距收紧，卡片 padding 与指标区间距减小，`.groups` 间距收窄；页脚加 `padding-right: 48px` 避免被按钮遮挡
+
+
+---
+
+# 追加 9：去掉日 tokens、到期时刻移到分割线下第四块
+
+- 卡片不再渲染「日 tokens」指标；保留原有签到状态、倒计时 badge（右上角）
+- 到期具体时刻从卡片头部右侧移到分割线下方，成为第四块指标：今日已用 / 总剩余 / 将损失 / 到期时间
+- 四块指标统一 `.metric`：label 在上、value 在下，2×2 等宽网格左对齐；expiry 值小一档字号并允许窄屏折行，避免跨年日期撑宽卡片
+- 手机端卡片头部恢复为账号 + 倒计时 badge 同行（不再有两行到期块），省出一行高度

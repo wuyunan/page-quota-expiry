@@ -50,6 +50,9 @@ const words = {
     gTotal: "Left",
     backTop: "Back to top",
     expires: "Expires",
+    resetsIn: (d) => `resets in ${d}`,
+    resetDue: "resetting",
+    balanceWindow: "Balance",
   },
   zh: {
     heading: "积分到期",
@@ -90,6 +93,9 @@ const words = {
     gTotal: "剩余",
     backTop: "回到顶部",
     expires: "到期时间",
+    resetsIn: (d) => `${d}后重置`,
+    resetDue: "待重置",
+    balanceWindow: "余额",
   },
 };
 
@@ -149,6 +155,29 @@ function fmtShortTime(ts) {
     day: "numeric",
   });
   return `${date} ${hm}`;
+}
+
+// 只有日期没有时刻的到期日（如余额 "2027-01-30 到期"）只显示日期，不编一个时刻
+function fmtDateOnly(ts) {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(locale, { year: "numeric", month: "numeric", day: "numeric" });
+}
+
+// 窗口重置倒计时（5 小时 / 7 天这类限速窗口）
+function fmtReset(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return t.resetDue;
+  return t.resetsIn(fmtCountdown(ms));
+}
+
+// 中文界面把窗口名里的 "5 hours" / "7 days" 顺一下；数据里的原名留给 title
+function localWindowName(name) {
+  const raw = String(name || "");
+  if (lang !== "zh") return raw;
+  if (raw === "余额") return t.balanceWindow;
+  return raw
+    .replace(/·\s*(\d+(?:\.\d+)?)\s*hours?\b/i, "· $1小时")
+    .replace(/·\s*(\d+(?:\.\d+)?)\s*days?\b/i, "· $1天");
 }
 
 function expiresMsOf(row, now) {
@@ -351,12 +380,21 @@ function renderWindowDetail(acc) {
       f.appendChild(el("span", "wf-v", value));
       fields.appendChild(f);
     };
-    // 额度口径与 magpie 面板一致：显示剩余（limit - 已用）/ 总额，而不是已用 / 总额
-    const left = w.limit != null && w.amount != null ? Math.max(0, w.limit - w.amount) : null;
-    addField(t.detailLeft, left != null ? `${fmtAmount(left)} / ${fmtAmount(w.limit)}` : (w.display || t.none));
+    // 额度口径与 magpie 面板一致：显示剩余（limit - 已用）/ 总额，而不是已用 / 总额；
+    // 钱包余额行没有 limit，直接显示余额数量。
+    const left = w.balance != null && w.limit == null
+      ? w.balance
+      : w.limit != null && w.amount != null ? Math.max(0, w.limit - w.amount) : null;
+    const leftText = left != null
+      ? w.limit != null ? `${fmtAmount(left)} / ${fmtAmount(w.limit)}` : `${fmtAmount(left)}${w.unit ? " " + w.unit : ""}`
+      : (w.display || t.none);
+    addField(t.detailLeft, leftText);
     addField(t.detailRemaining, w.remaining != null ? Number(w.remaining).toFixed(0) + "%" : t.none);
-    addField(t.detailReset, w.resetsAt ? fmtTime(w.resetsAt) : t.none);
-    addField(t.detailExpiry, w.runsOutAt ? fmtTime(w.runsOutAt) + (w.overdue ? ` (${t.overdue})` : "") : t.none, w.overdue ? "over" : "");
+    const resetMs = w.resetsAt ? Date.parse(w.resetsAt) - Date.now() : null;
+    addField(t.detailReset, w.resetsAt ? fmtTime(w.resetsAt) + (resetMs > 0 ? ` · ${fmtReset(resetMs)}` : "") : t.none);
+    const expiryAt = w.expiresAt || w.runsOutAt;
+    const expiryText = expiryAt ? (w.dateOnly ? fmtDateOnly(expiryAt) : fmtTime(expiryAt)) : t.none;
+    addField(t.detailExpiry, expiryText + (w.overdue ? ` (${t.overdue})` : ""), w.overdue ? "over" : "");
     addField(t.detailRunsOut, w.runsOut != null ? fmtAmount(w.runsOut) : t.none);
     item.appendChild(fields);
     list.appendChild(item);
@@ -364,6 +402,40 @@ function renderWindowDetail(acc) {
   if (!list.childNodes.length) list.appendChild(el("div", "window-empty", t.none));
   detail.appendChild(list);
   return detail;
+}
+
+function renderRateWindows(acc, now) {
+  const wins = (acc.windows || []).filter((w) => w.rate);
+  if (!wins.length) return null;
+  const box = el("div", "rate-windows");
+  for (const w of wins) {
+    const row = el("div", "rate-row");
+    const left = w.limit != null && w.amount != null ? Math.max(0, w.limit - w.amount) : null;
+    const parts = [localWindowName(w.name)];
+    if (left != null && w.limit != null) parts.push(`${fmtAmount(left)} / ${fmtAmount(w.limit)}${w.unit ? " " + w.unit : ""}`);
+    if (w.resetsAt) parts.push(`${t.detailReset} ${fmtTime(w.resetsAt)}`);
+    row.title = parts.join(" · ");
+    row.appendChild(el("span", "rate-name", localWindowName(w.name)));
+    const meta = el("span", "rate-meta");
+    const rem = w.remaining != null ? Number(w.remaining) : null;
+    if (rem != null && Number.isFinite(rem)) {
+      const used = Math.max(0, 100 - rem);
+      const meter = el("span", "meter" + (used >= 95 ? " full" : used >= 80 ? " near" : ""));
+      const fill = el("span", "meter-fill");
+      fill.style.setProperty("--w", Math.max(0, Math.min(100, rem)).toFixed(1) + "%");
+      meter.appendChild(fill);
+      meta.appendChild(meter);
+      const pct = Number.isInteger(rem) ? String(rem) : rem.toFixed(1);
+      meta.appendChild(el("span", "meter-pct", pct + "%"));
+    }
+    if (w.resetsAt) {
+      const ms = Date.parse(w.resetsAt) - now;
+      meta.appendChild(el("span", "rate-reset", fmtReset(ms)));
+    }
+    row.appendChild(meta);
+    box.appendChild(row);
+  }
+  return box;
 }
 
 function renderCard(acc, now) {
@@ -428,14 +500,20 @@ function renderCard(acc, now) {
   const expiryMetric = el("div", "metric expiry");
   expiryMetric.appendChild(el("div", "m-label", t.expires));
   if (acc.soonest && acc.soonest.expiresAt) {
-    expiryMetric.appendChild(el("div", "m-value", fmtShortTime(acc.soonest.expiresAt)));
-    expiryMetric.title = fmtTime(acc.soonest.expiresAt);
+    const dateOnly = acc.soonest.dateOnly === true;
+    expiryMetric.appendChild(el("div", "m-value", dateOnly ? fmtDateOnly(acc.soonest.expiresAt) : fmtShortTime(acc.soonest.expiresAt)));
+    expiryMetric.title = dateOnly ? fmtDateOnly(acc.soonest.expiresAt) : fmtTime(acc.soonest.expiresAt);
   } else {
     expiryMetric.appendChild(el("div", "m-value muted", t.none));
   }
   metrics.appendChild(expiryMetric);
 
   card.appendChild(metrics);
+
+  // 钱包 + 限速窗口型账号（如 SenseNova Token Plan）：余额和真实到期日在上面的指标里，
+  // 5 小时 / 7 天积分池显示成限速条，各自带剩余百分比和重置倒计时。
+  const rateBox = renderRateWindows(acc, now);
+  if (rateBox) card.appendChild(rateBox);
 
   if (expanded.has(acc.key)) card.appendChild(renderWindowDetail(acc));
 

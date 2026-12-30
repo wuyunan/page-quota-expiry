@@ -148,6 +148,7 @@ func fileQuotas() []map[string]any {
 			"plan":     q["plan"],
 			"user":     q["user"],
 			"altUser":  altUser,
+			"balance":  q["balance"],
 			"windows":  windows,
 		})
 	}

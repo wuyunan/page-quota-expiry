@@ -354,6 +354,81 @@ test("soonest: a token window's daily refresh is not an expiry", () => {
   assert.equal(report.accounts[0].soonest ?? undefined, undefined)
 })
 
+test("wallet balance expiry: 5h/7d reset windows are rate windows, not expiry or loss", () => {
+  // 真实 SenseNova Token Plan 形态：余额 1,200,000 积分 2027-01-30 到期；
+  // 通用/Flash-Lite 的 5 小时与 7 天积分池只是限速窗口，重置不烧余额。
+  const report = buildExpiryReport({
+    quotaRecords: [{
+      provider: "sensenova-token-plan",
+      name: "SenseNova Token Plan",
+      plan: "Free",
+      user: "varrey",
+      balance: "1,200,000 积分 · 2027-01-30 到期",
+      windows: [
+        { name: "通用积分池 · 5 hours", used: 26.78, remaining: 73.22, resetsAt: "2026-12-30T16:34:59Z", amount: 32135.07, limit: 120000, unit: "credits" },
+        { name: "通用积分池 · 7 days", used: 11.85, remaining: 88.15, resetsAt: "2027-01-06T01:34:59Z", amount: 142223.14, limit: 1200000, unit: "credits" },
+        { name: "Flash-Lite积分池 · 5 hours", used: 22.71, remaining: 77.29, resetsAt: "2026-12-30T16:34:59Z", amount: 27253.63, limit: 120000, unit: "credits" },
+        { name: "Flash-Lite积分池 · 7 days", used: 2.27, remaining: 97.73, resetsAt: "2027-01-06T01:34:59Z", amount: 27253.63, limit: 1200000, unit: "credits" },
+      ],
+    }],
+    now: Date.parse("2026-12-30T16:28:00Z"),
+  })
+  const acc = report.accounts[0]
+  assert.equal(acc.soonest.window, "余额")
+  assert.equal(acc.soonest.dateOnly, true)
+  assert.equal(acc.soonest.expiresAt, new Date(2027, 0, 30, 23, 59, 59, 999).toISOString())
+  assert.equal(acc.soonest.runsOut, 1200000)
+  assert.equal(acc.total.window, "余额")
+  assert.equal(acc.total.remaining, 1200000)
+  assert.equal(acc.total.unit, "credits")
+  assert.equal(acc.expiryCount, 1)
+  assert.equal(acc.inHorizonCount, 0)
+  assert.equal(acc.runsOutInHorizon, 0)
+  const rate = acc.windows.filter((w) => w.rate)
+  assert.equal(rate.length, 4)
+  assert.ok(rate.every((w) => w.expiresAt === null && w.expiresMs === null && w.overdue === false))
+  assert.ok(rate.every((w) => w.limit != null && w.amount != null && w.resetsAt))
+  // 余额行排在最前，明细里有真实到期日；总额/将损失不再被 7 天限速窗口带偏
+  assert.equal(acc.windows[0].name, "余额")
+  assert.equal(acc.windows[0].balance, 1200000)
+  assert.equal(acc.windows[0].display, "1,200,000 积分 · 2027-01-30 到期")
+})
+
+test("wallet balance expiry inside the horizon counts toward loss; a plain balance string does not trigger window mode", () => {
+  const d = new Date(NOW + 2 * 86400000)
+  const pad = (n) => String(n).padStart(2, "0")
+  const text = `1,200 积分 · ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} 到期`
+  const report = buildExpiryReport({
+    quotaRecords: [{
+      provider: "wallet",
+      user: "u",
+      balance: text,
+      windows: [{ name: "5 hours", remaining: 80, resetsAt: day(1), limit: 100, amount: 20, unit: "credits" }],
+    }],
+    now: NOW,
+  })
+  const acc = report.accounts[0]
+  assert.equal(acc.soonest.window, "余额")
+  assert.equal(acc.inHorizonCount, 1)
+  assert.equal(acc.runsOutInHorizon, 1200)
+  assert.equal(acc.soonest.runsOut, 1200)
+  assert.equal(acc.windows.find((w) => w.name === "5 hours").rate, true)
+
+  // 没有「到期」日期的普通余额文本（如 minimax 的 "16000 credits"）不改变旧口径
+  const plain = buildExpiryReport({
+    quotaRecords: [{
+      provider: "plain",
+      user: "u",
+      balance: "16000 credits",
+      windows: [{ name: "Credits", remaining: 80, resetsAt: day(1), limit: 100, amount: 20, unit: "credits" }],
+    }],
+    now: NOW,
+  }).accounts[0]
+  assert.equal(plain.soonest.window, "Credits")
+  assert.equal(plain.soonest.runsOut, 80)
+  assert.equal(plain.windows.filter((w) => w.rate).length, 0)
+})
+
 test("daily tokens: highest-used token window wins, non-token windows stay out", () => {
   const report = buildExpiryReport({
     quotaRecords: [

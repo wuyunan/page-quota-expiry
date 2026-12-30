@@ -172,6 +172,31 @@ button:disabled { opacity: .55; cursor: default; }
 .total-num { font-variant-numeric: tabular-nums; }
 .total-unit { color: var(--muted); font-size: 11px; }
 
+/* 钱包账号的限速窗口（5 小时 / 7 天积分池）：名称 + 剩余进度条 + 重置倒计时 */
+.rate-windows {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--line);
+}
+.rate-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 1px 6px;
+  min-width: 0; font-size: 11px; line-height: 1.45;
+}
+.rate-name {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--fg);
+}
+.rate-meta {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  margin-left: auto; white-space: nowrap;
+}
+.rate-windows .meter { width: 30px; height: 5px; margin-right: 0; }
+.rate-windows .meter-pct { min-width: 0; text-align: right; color: var(--fg); }
+.rate-reset { color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+@media (max-width: 420px) {
+  .rate-row { font-size: 10.5px; }
+  .rate-reset { font-size: 10px; }
+}
+
 /* 每日 token 上限：进度条 + 百分比，≥90% 橙，跑满红（已被 24h 限制卡住） */
 .meter {
   width: 44px; height: 6px; border-radius: 3px; background: var(--track);

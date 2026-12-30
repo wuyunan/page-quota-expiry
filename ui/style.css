@@ -102,9 +102,12 @@ button:disabled { opacity: .55; cursor: default; }
 .gs-v { color: var(--fg); font-variant-numeric: tabular-nums; font-weight: 550; }
 .gs-v.muted { color: var(--muted); opacity: .65; font-weight: 400; }
 
-.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 6px; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+@media (min-width: 680px) {
+  .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+}
 @media (min-width: 900px) {
-  .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .card {

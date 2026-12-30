@@ -192,34 +192,30 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
 .pin-btn.pinned svg path { fill: currentColor; }
 .pin-btn svg { width: 13px; height: 13px; }
 
-/* ---- 供应商 tab ---------------------------------------------------------- */
-/* 供应商可能十几个，横向滚动在窄窗里够不着后面几个，所以换行铺开成小胶囊。 */
-.tabs {
-  flex: none; display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 8px;
-  overflow: hidden;
+/* ---- 供应商下拉筛选 ------------------------------------------------------ */
+/* 供应商多时铺成 tab 占好几行，改成一行下拉：位置仍在概览行与表格之间，固定不随列表滚动。 */
+.filter {
+  flex: none; display: flex; align-items: center; gap: 7px;
+  margin: -2px 0 8px; min-width: 0;
 }
-.tab {
-  flex: none; display: inline-flex; align-items: center; gap: 5px;
-  border: 1px solid transparent; background: transparent; color: var(--muted);
-  padding: 4px 9px; font-size: 12.5px; cursor: pointer; border-radius: 7px;
-  transition: background .12s, color .12s, border-color .12s;
+.filter[hidden] { display: none; }
+.filter-label { flex: none; color: var(--muted); font-size: 12px; }
+.select-wrap { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+.provider-select {
+  appearance: none; -webkit-appearance: none;
+  font: inherit; font-size: 12.5px; line-height: 1.5; color: var(--fg);
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+  padding: 4px 28px 4px 10px; max-width: min(78vw, 320px);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+  transition: border-color .15s;
 }
-.tab:hover { color: var(--fg); background: color-mix(in srgb, var(--track) 65%, transparent); }
-.tab.on { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 24%, transparent); font-weight: 600; }
-.tab-count {
-  font-size: 10.5px; color: var(--muted); background: var(--track);
-  border-radius: 999px; padding: 0 5px; font-variant-numeric: tabular-nums;
+.provider-select:hover { border-color: var(--accent); }
+.provider-select:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 1px; }
+.select-wrap::after {
+  content: ""; position: absolute; right: 11px; top: 50%; width: 6px; height: 6px;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg); pointer-events: none;
 }
-.tab.on .tab-count { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-
-/* 两行塞不下的供应商折在这里；点开铺满，再点收起 */
-.tab-more {
-  display: inline-flex; align-items: center; align-self: flex-start;
-  margin: -4px 0 8px; padding: 2px 8px; border-radius: 6px; cursor: pointer;
-  border: 1px dashed var(--line); background: transparent; color: var(--muted); font-size: 11.5px;
-}
-.tab-more:hover { color: var(--fg); border-color: color-mix(in srgb, var(--accent) 32%, var(--line)); }
-.tab-more[hidden] { display: none; }
 
 /* 窄窗账号格第二行摘要：默认隐藏，≤560px 显示 */
 .row-sub { display: none; order: 9; color: var(--muted); font-size: 11.5px; gap: 8px; }
@@ -245,8 +241,10 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
   .title h1 { font-size: 17px; }
   .actions { gap: 8px; }
   .stamp { display: none; }
-  .tabs { gap: 3px; margin-bottom: 6px; }
-  .tab { padding: 3px 7px; font-size: 12px; }
+  .filter { margin-bottom: 6px; }
+  .select-wrap { flex: 1; min-width: 0; }
+  .provider-select { width: 100%; max-width: none; font-size: 12px; padding: 3px 26px 3px 8px; }
+  .select-wrap::after { right: 10px; }
   /* 第一列只放账号信息：号码一行，名字缩进一行；剩余/将损失各有自己的列 */
   td.col-model { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
   td.col-model .account { flex: 0 0 auto; }

@@ -102,3 +102,17 @@
 - 总剩余列去掉 `credits` 单位后缀（表头已经说明，每行重复一遍纯噪声）
 - 供应商 tab 最多两行：第二行之后的折进「更多 N 个」，点开铺满、再点收起；窗口尺寸变化时重新折算
 - ≤370px 时先把组头的图钉藏起来（四列实在挤不下），拉宽即恢复
+
+---
+
+# 追加 3：供应商 tab 改成下拉筛选
+
+## 为什么
+
+供应商多时，换行胶囊最多占两行，再加一个「更多 N 个」按钮；窄窗里这块要占 3 行，挤掉列表好几行。改成单行下拉后，无论多少供应商都只占一行。
+
+## 改了什么
+
+- `ui/index.html`：`<nav id="provider-tabs">` + 「更多」按钮 → `.filter`（`供应商` 标签 + 原生 `<select id="provider-filter">`）
+- `ui/app.js`：`renderTabs` → `renderProviderFilter`；选项为「全部 (账号总数)」+ 各供应商（名称 + 账号数），沿用 `activeProvider` 与 `prefs.json` 的 `provider` 字段；选项内容不变时不重建 `<option>`，避免定时刷新把用户展开的下拉菜单合上；去掉两行折叠与 resize 重排逻辑
+- `ui/style.css`：删除 `.tabs` / `.tab` / `.tab-count` / `.tab-more`，新增 `.filter` / `.provider-select`（自绘下拉箭头，窄窗整行铺满）

@@ -7,11 +7,8 @@ if (theme === "dark" || theme === "light") document.documentElement.dataset.them
 const KEY = document.querySelector('meta[name="magpie-expiry-key"]')?.content || "";
 const expanded = new Set();
 const collapsedGroups = new Set();
-// 供应商 tab：空串=全部；其余为 provider id。选中项随 prefs.json 持久化。
+// 供应商下拉筛选：空串=全部；其余为 provider id。选中项随 prefs.json 持久化。
 let activeProvider = "";
-// tab 最多露两行，其余折进「更多」；展开状态只在本次会话内有效。
-let lastGroups = [];
-let tabsExpanded = false;
 // 行密度：单行藏倒计时下方的小字（到期时刻 / tokens 重置），行更矮。
 // 正式存储是宿主的 prefs.json（桌面版 LocalAppData，插件版 magpie 配置目录）；
 // localStorage 只是浏览器直开时的即时兜底（WebView2 里可能直接抛错）。
@@ -28,8 +25,7 @@ const words = {
     oneLine: "Single",
     twoLines: "Double",
     allProviders: "All",
-    tabsMore: (n) => `More (${n})`,
-    tabsLess: "Less",
+    providerLabel: "Provider",
     connecting: "Connecting to the service…",
     nearest: "Nearest expiry",
     todayUsed: "Used today",
@@ -71,8 +67,7 @@ const words = {
     oneLine: "单行",
     twoLines: "双行",
     allProviders: "全部",
-    tabsMore: (n) => `更多 ${n} 个`,
-    tabsLess: "收起",
+    providerLabel: "供应商",
     connecting: "正在连接服务…",
     nearest: "最近到期",
     todayUsed: "今日已用",
@@ -205,6 +200,7 @@ const shortenId = (v) => (String(v).length > 26 ? String(v).slice(0, 12) + "…"
 function labels() {
   $("heading").textContent = t.heading;
   $("refresh").textContent = t.refresh;
+  $("provider-filter-label").textContent = t.providerLabel;
   applyDensity();
   $("th-account").textContent = t.account;
   $("th-todayused").textContent = t.todayUsed;
@@ -284,61 +280,42 @@ function pinButton(provider, pinned) {
   return box;
 }
 
-// 供应商 tab：全部 + 每个供应商（带账号数）。选中项持久化到 prefs.json。
-function renderTabs(groups) {
-  const nav = $("provider-tabs");
-  const more = $("tab-more");
-  nav.innerHTML = "";
-  nav.hidden = groups.length < 2;
-  if (nav.hidden) {
-    more.hidden = true;
+// 供应商下拉筛选：全部 + 每个供应商（带账号数）。选中项持久化到 prefs.json。
+// 选项内容不变时不重写 <select>，避免页面定时刷新把用户正在展开的下拉菜单合上。
+let filterSignature = "";
+function renderProviderFilter(groups) {
+  const wrap = $("provider-filter-wrap");
+  const select = $("provider-filter");
+  if (groups.length < 2) {
+    wrap.hidden = true;
     activeProvider = "";
     return;
   }
-  lastGroups = groups;
+  wrap.hidden = false;
   if (activeProvider && !groups.some((g) => g.provider === activeProvider)) activeProvider = "";
   const items = [
     { id: "", label: t.allProviders, count: groups.reduce((n, g) => n + g.accounts.length, 0) },
     ...groups.map((g) => ({ id: g.provider, label: g.providerName || g.provider, count: g.accounts.length })),
   ];
-  for (const it of items) {
-    const b = el("button", "tab" + (it.id === activeProvider ? " on" : ""));
-    b.type = "button";
-    b.appendChild(el("span", null, it.label));
-    b.appendChild(el("span", "tab-count", String(it.count)));
-    b.addEventListener("click", () => {
-      if (activeProvider === it.id) return;
-      activeProvider = it.id;
-      savePrefs();
-      render();
-    });
-    nav.appendChild(b);
+  const signature = JSON.stringify(items);
+  if (signature !== filterSignature) {
+    filterSignature = signature;
+    select.replaceChildren(
+      ...items.map((it) => {
+        const opt = document.createElement("option");
+        opt.value = it.id;
+        opt.textContent = `${it.label} (${it.count})`;
+        return opt;
+      }),
+    );
   }
-
-  // 供应商多时最多露两行：超出的折进下面那个「更多 N 个」，点开再收
-  const chips = [...nav.children];
-  const chipH = chips[0] ? chips[0].offsetHeight : 0;
-  const gap = parseFloat(getComputedStyle(nav).rowGap) || 0;
-  const twoRows = chipH * 2 + gap;
-  // offsetTop 是相对 offsetParent 的绝对值，减掉首行位置才是折叠线内的偏移
-  const firstTop = chips.length ? chips[0].offsetTop : 0;
-  const hiddenCount = chips.filter((c) => c.offsetTop - firstTop + c.offsetHeight > twoRows + 1).length;
-  if (!hiddenCount) tabsExpanded = false;
-  nav.style.maxHeight = tabsExpanded ? "none" : twoRows + "px";
-  nav.classList.toggle("open", tabsExpanded);
-  more.hidden = hiddenCount === 0;
-  more.textContent = tabsExpanded ? t.tabsLess : t.tabsMore(hiddenCount);
+  select.value = activeProvider;
 }
 
-$("tab-more").addEventListener("click", () => {
-  tabsExpanded = !tabsExpanded;
-  if (lastGroups.length) renderTabs(lastGroups);
-});
-
-let resizeTimer = 0;
-window.addEventListener("resize", () => {
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (lastGroups.length) renderTabs(lastGroups); }, 120);
+$("provider-filter").addEventListener("change", (ev) => {
+  activeProvider = ev.target.value;
+  savePrefs();
+  render();
 });
 
 function render(now = Date.now()) {
@@ -383,7 +360,7 @@ function render(now = Date.now()) {
     byProvider.get(provider).accounts.push(acc);
   }
 
-  renderTabs(groups);
+  renderProviderFilter(groups);
 
   for (const group of groups) {
     if (activeProvider && group.provider !== activeProvider) continue;

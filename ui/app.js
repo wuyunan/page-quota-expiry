@@ -48,6 +48,7 @@ const words = {
     unpin: "Unpin",
     gToday: "Today",
     gTotal: "Left",
+    backTop: "Back to top",
   },
   zh: {
     heading: "积分到期",
@@ -86,6 +87,7 @@ const words = {
     unpin: "取消置顶",
     gToday: "今日",
     gTotal: "剩余",
+    backTop: "回到顶部",
   },
 };
 
@@ -186,6 +188,8 @@ function labels() {
   $("heading").textContent = t.heading;
   $("refresh").textContent = t.refresh;
   $("provider-filter-label").textContent = t.providerLabel;
+  $("to-top").title = t.backTop;
+  $("to-top").setAttribute("aria-label", t.backTop);
   document.title = t.heading;
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
 }
@@ -608,6 +612,11 @@ async function savePrefs() {
 }
 loadPrefsFromHost();
 $("refresh").addEventListener("click", () => load(true));
+const toTop = $("to-top");
+const syncToTop = () => { toTop.hidden = window.scrollY < 320; };
+window.addEventListener("scroll", syncToTop, { passive: true });
+toTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+syncToTop();
 load(false);
 // 每 30 秒用本地时间重算倒计时（不动数据）；每 5 分钟拉一次新数据。
 setInterval(() => render(), 30000);

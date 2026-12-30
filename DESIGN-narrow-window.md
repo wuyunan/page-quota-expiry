@@ -174,3 +174,12 @@
   - 保留供应商下拉筛选、置顶、组折叠、展开状态、倒计时重算与定时刷新逻辑
 - `ui/style.css`：删除表格/列宽/密度相关规则；卡片列表默认双列，≥900px 三列；指标统一 2×2；删除 `.row-sub` / `.account-meta` 表格专用样式；所有容器 min-width:0 防横向溢出
 - 追加：手机也铺两列（≤560px 卡片内账号独占一行，倒计时 badge 与到期时刻在下一行并排），≤420px 再收紧 padding/间距；桌面三列卡片更紧凑
+
+
+---
+
+# 追加 8：整页滚动、回到顶部按钮、压缩上下留白
+
+- 头部/筛选/页脚不再固定：移除 `body` 的 `overflow: hidden` 与 `.list-wrap` 内部滚动，改由整页自然滚动，`.wrap` 去掉 `height: 100%`
+- 新增右下角固定圆形 `#to-top` 回到顶部按钮：`scrollY ≥ 320` 才显示，点击 `window.scrollTo({ top: 0, behavior: "smooth" })`；中英文 title/aria-label 跟随语言
+- 压缩垂直空间：`.wrap` 上下 padding、`.top` / `.filter` / `.foot` 间距收紧，卡片 padding 与指标区间距减小，`.groups` 间距收窄；页脚加 `padding-right: 48px` 避免被按钮遮挡

@@ -59,7 +59,7 @@ body {
 }
 /* 整页一起滚动：标题、筛选、卡片列表、页脚都随文档滚动。 */
 .wrap {
-  max-width: 1020px; min-height: 100%; margin: 0 auto; padding: 12px 20px 16px;
+  min-height: 100%; margin: 0 auto; padding: 12px 20px 16px;
   display: flex; flex-direction: column;
 }
 
@@ -111,6 +111,9 @@ button:disabled { opacity: .55; cursor: default; }
 }
 @media (min-width: 900px) {
   .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1200px) {
+  .cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 .card {

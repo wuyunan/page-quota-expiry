@@ -101,9 +101,9 @@ button:disabled { opacity: .55; cursor: default; }
 .gs-v { color: var(--fg); font-variant-numeric: tabular-nums; font-weight: 550; }
 .gs-v.muted { color: var(--muted); opacity: .65; font-weight: 400; }
 
-.cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8px; }
-@media (min-width: 860px) {
-  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+@media (min-width: 900px) {
+  .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 }
 
 .card {
@@ -141,11 +141,8 @@ button:disabled { opacity: .55; cursor: default; }
 .cd-abs { color: var(--muted); font-size: 11px; white-space: nowrap; }
 
 .metrics {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px;
-  margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--line);
-}
-@media (min-width: 680px) {
-  .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px;
+  margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--line);
 }
 .metric { min-width: 0; }
 .m-label { color: var(--muted); font-size: 11px; line-height: 1.4; white-space: nowrap; }
@@ -237,7 +234,13 @@ button:disabled { opacity: .55; cursor: default; }
   .wrap { padding: 18px 14px 12px; }
   .group-head { padding: 8px 10px; gap: 4px 10px; }
   .group-summary { gap: 3px 8px; }
-  .card { padding: 10px 11px; }
+  .cards { gap: 8px; }
+  .card { padding: 10px; }
+  .account { gap: 6px; }
+  .cd-abs { font-size: 10.5px; }
+  /* 手机两列卡片很窄：账号独占一行，倒计时 badge 与到期时刻在下一行并排 */
+  .card-head { flex-direction: column; align-items: stretch; gap: 4px; }
+  .card-expiry { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 }
 
 @media (max-width: 560px) {
@@ -254,9 +257,18 @@ button:disabled { opacity: .55; cursor: default; }
 @media (max-width: 420px) {
   .wrap { padding: 14px 10px 10px; }
   .badge { padding: 1px 5px; font-size: 10.5px; }
+  .cd-abs { font-size: 10px; }
   .pin-btn { width: 18px; height: 18px; }
-  .metrics { gap: 7px 10px; }
+  .cards { gap: 6px; }
+  .card { padding: 9px; }
+  .account .dot { width: 7px; height: 7px; }
+  .card-meta { padding-left: 15px; }
+  .metrics { gap: 6px 6px; margin-top: 7px; padding-top: 7px; }
+  .m-label { font-size: 10.5px; }
+  .m-value { font-size: 12px; }
+  .metric-note { font-size: 10px; }
   .group-summary { font-size: 11px; }
+  .group-name { font-size: 12px; }
 }
 
 /* 360px 的硬下限：组名旁的图钉先让出去，窗口拉宽就回来 */

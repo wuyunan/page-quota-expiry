@@ -387,7 +387,7 @@ test("daily tokens: used falls back to 100 - remaining when used is omitted", ()
   assert.equal(dt.limit, 200000000)
 })
 
-test("preferred: first account of each multi-account provider is marked; single accounts are not", () => {
+test("preferred: first account of every provider is marked (single account too)", () => {
   const accounts = [
     { provider: "workbuddy", user: "133****9691", label: "133", pin: "workbuddy/a" },
     { provider: "workbuddy", user: "176****1424", label: "176", pin: "workbuddy/b" },
@@ -419,7 +419,8 @@ test("preferred: first account of each multi-account provider is marked; single 
   assert.equal(byKey["raccoon|186****1325"].preferred, false)
   assert.equal(byKey["trae-cn|alias-user"].preferred, true)
   assert.equal(byKey["trae-cn|陛下"].preferred, false)
-  assert.equal(byKey["copilot|wuyunan"].preferred, false)
+  // 单账号供应商的「使用中」账号同样视为首选
+  assert.equal(byKey["copilot|wuyunan"].preferred, true)
 })
 
 test("pins: empty or absent pins keep the old order exactly", () => {

@@ -205,9 +205,9 @@
 
 ---
 
-# 追加 11：显示首选账号，账号圆点改绿
+# 追加 11：首选账号用绿点、其余用蓝点
 
 - 数据：`/v1/magpie/accounts` 按供应商分组返回账号，组内第一个是首选（单账号供应商不标）；网关不答时用 `logins.json` 的 `first: true`（过滤 `hidden`/`lapsed`/关闭的登录）
 - `lib/report.mjs`：报告新增 `accounts` 入参，输出每个账号 `preferred` 布尔；按 `pin` 或 user/label/alias（含快照键后半段）匹配，兼容网关与 `quotas.json` 兜底两种账号标识
 - 桌面版 `desktop/src/main.go` + `boot.js`：同样拉取 `/v1/magpie/accounts`（失败退回 `logins.json`）并传入 `buildExpiryReport`
-- UI：多账号供应商的首选账号在卡片第二行显示绿色「首选 / First」chip；`.account .dot.ok` 由主题蓝改为绿色（新增 `--ok` / `--ok-soft` 浅深两套变量）；已验证 320–1200px 中英文无横向溢出
+- UI：不显示文字标记；首选账号前的圆点用绿色 `.dot.pref`，其他账号用主题蓝 `.dot.ok`；新增 `--ok` 浅深两套绿色变量；已验证 320–1200px 无横向溢出

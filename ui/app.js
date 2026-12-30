@@ -26,8 +26,6 @@ const words = {
     subLeft: "left",
     checkinDone: "Checked in",
     checkinUndone: "Not checked in",
-    preferred: "First",
-    preferredTitle: "Magpie's preferred account for this provider",
     account: "Account",
     totalLeft: "Total left",
     runsout: "Would lose",
@@ -68,8 +66,6 @@ const words = {
     subLeft: "余",
     checkinDone: "今日已签",
     checkinUndone: "今日未签",
-    preferred: "首选",
-    preferredTitle: "Magpie 当前首选账号",
     account: "账号",
     totalLeft: "总剩余",
     runsout: "将损失",
@@ -377,7 +373,7 @@ function renderCard(acc, now) {
   const ident = identityOf(acc);
   const head = el("div", "card-head");
   const name = el("div", "account");
-  name.appendChild(el("span", "dot " + (acc.soonest ? "ok" : "none")));
+  name.appendChild(el("span", "dot " + (acc.preferred ? "pref" : "ok")));
   name.appendChild(el("span", "nm", shortenId(ident.id)));
   head.appendChild(name);
 
@@ -396,11 +392,6 @@ function renderCard(acc, now) {
 
   const meta = el("div", "card-meta");
   if (ident.name) meta.appendChild(el("span", "account-sub", shortenId(ident.name)));
-  if (acc.preferred) {
-    const pref = el("span", "chip pref", t.preferred);
-    pref.title = t.preferredTitle;
-    meta.appendChild(pref);
-  }
   if (acc.checkin) {
     meta.appendChild(el("span", "chip" + (acc.checkin.done ? " ok" : ""), acc.checkin.done ? t.checkinDone : t.checkinUndone));
   }

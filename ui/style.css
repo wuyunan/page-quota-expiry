@@ -96,6 +96,7 @@ td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .account .nm { font-weight: 550; overflow: hidden; text-overflow: ellipsis; }
 .account .dot.ok { background: var(--accent); }
 .account .dot.none { background: var(--track); }
+.account-meta { display: contents; }
 .account-status { display: flex; align-items: center; gap: 8px; margin-top: 3px; padding-left: 16px; flex-wrap: wrap; }
 .chip { font-size: 11px; border-radius: 6px; padding: 1px 7px; background: var(--track); color: var(--muted); white-space: nowrap; }
 .chip.ok { background: var(--accent-soft); color: var(--accent); }
@@ -203,13 +204,16 @@ tr.model-row .meter.full + .meter-pct { color: var(--danger); font-weight: 600; 
   .col-model { min-width: 0; }
   .group-head { min-width: 0; gap: 6px; }
   .group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row-sub { display: flex; flex-basis: 100%; order: 9; margin-top: 2px; padding-left: 16px; }
-  /* 账号格：账号一行，名字/状态/小字依次换行，长内容省略 */
+  /* 账号格：账号一行；名字 / 签到 chip / 今日已用·日 tokens 收进下方 meta 行，横向排不下再折行 */
   td.col-model { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; }
   td.col-model .account { flex: 0 1 auto; min-width: 0; max-width: 100%; }
   td.col-model .account .nm { white-space: nowrap; }
-  td.col-model .account-sub { flex: 1 0 100%; margin-top: 0; padding-left: 16px; }
-  td.col-model .account-status { flex: 1 0 100%; margin-top: 0; padding-left: 16px; }
+  .account-meta { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; padding-left: 16px; }
+  .account-meta > * { margin-top: 0 !important; padding-left: 0 !important; }
+  .account-meta .chip { padding: 1px 5px; }
+  .account-meta .account-sub { flex: 0 1 auto; order: 1; max-width: 100%; }
+  .account-meta .account-status { flex: 0 0 auto; order: 2; }
+  .account-meta .row-sub { display: inline-flex; flex: 0 1 auto; order: 3; gap: 0 8px; }
   .grid th.col-total, .grid td.col-total { padding-left: 6px; padding-right: 6px; }
 }
 

@@ -403,12 +403,9 @@ function render(now = Date.now()) {
     if (acc.checkin) {
       status.appendChild(el("span", "chip" + (acc.checkin.done ? " ok" : ""), acc.checkin.done ? t.checkinDone : t.checkinUndone));
     }
-    if (status.childNodes.length) cell.appendChild(status);
 
-    if (ident.name) cell.appendChild(el("div", "account-sub", shortenId(ident.name)));
-
-    // 紧凑布局（≤760px）才显示的一行小字：把被隐藏的列（今日已用、日 tokens）压进账号格。
-    // 将损失和总剩余仍有独立列，这里不重复。
+    // 紧凑布局（≤760px）才显示的小字：把被隐藏的列（今日已用、日 tokens）压进账号格。
+    // 和名字/签到 chip 包进同一个 account-meta，手机上和第二行并排/换行，不单独多占一行。
     const sub = el("div", "row-sub");
     if (acc.todayUsed && Number.isFinite(acc.todayUsed.credits) && acc.todayUsed.credits > 0) {
       const used = fmtAmount(acc.todayUsed.credits);
@@ -421,7 +418,11 @@ function render(now = Date.now()) {
       const full = Math.round(acc.dailyTokens.used) >= 100;
       sub.appendChild(el("span", full ? "rs-full" : null, `${t.subDay} ${full ? t.tokensFull : Math.round(acc.dailyTokens.used) + "%"}`));
     }
-    if (sub.childNodes.length) cell.appendChild(sub);
+    const meta = el("div", "account-meta");
+    if (status.childNodes.length) meta.appendChild(status);
+    if (ident.name) meta.appendChild(el("div", "account-sub", shortenId(ident.name)));
+    if (sub.childNodes.length) meta.appendChild(sub);
+    if (meta.childNodes.length) cell.appendChild(meta);
     row.appendChild(cell);
 
     const usedToday = el("td", "num col-today");

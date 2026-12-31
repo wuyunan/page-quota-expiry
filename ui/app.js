@@ -536,12 +536,9 @@ function renderCard(acc, now) {
   if (expanded.has(acc.key)) card.classList.add("expanded");
 
   const ident = identityOf(acc);
+  // 第一行：供应商彩色标签 + 倒计时 badge（账号不再挤在这一行）
   const head = el("div", "card-head");
-  const name = el("div", "account");
-  name.appendChild(el("span", "pchip", acc.providerName || acc.provider));
-  name.appendChild(el("span", "dot " + (acc.preferred ? "pref" : "ok")));
-  name.appendChild(el("span", "nm", shortenId(ident.id)));
-  head.appendChild(name);
+  head.appendChild(el("span", "pchip", acc.providerName || acc.provider));
 
   const ms = expiresMsOf(acc.soonest, now);
   const expiry = el("div", "card-expiry");
@@ -556,6 +553,13 @@ function renderCard(acc, now) {
   head.appendChild(expiry);
   card.appendChild(head);
 
+  // 第二行：圆点（绿=首选 / 蓝=普通）+ 账号名，完整占满一行
+  const name = el("div", "account");
+  name.appendChild(el("span", "dot " + (acc.preferred ? "pref" : "ok")));
+  name.appendChild(el("span", "nm", shortenId(ident.id)));
+  card.appendChild(name);
+
+  // 第三行：备注/显示名 + 签到标签
   const meta = el("div", "card-meta");
   if (ident.name) meta.appendChild(el("span", "account-sub", shortenId(ident.name)));
   if (acc.checkin) {

@@ -509,3 +509,17 @@ test("pins: empty or absent pins keep the old order exactly", () => {
   assert.deepEqual(empty.accounts.map((a) => a.provider), ["soon", "late"])
   assert.deepEqual(empty.pins, [])
 })
+
+test("order: manual provider order leads, unknown providers keep their relative order; order beats pins", () => {
+  const qrs = [
+    rec("aa", "a@example.com", [{ name: "积分余额", runsOutAt: day(1), runsOut: 100, remaining: 90 }]),
+    rec("bb", "b@example.com", [{ name: "积分余额", runsOutAt: day(2), runsOut: 100, remaining: 50 }]),
+    rec("cc", "c@example.com", [{ name: "积分余额", runsOutAt: day(3), runsOut: 100, remaining: 40 }]),
+    rec("dd", "d@example.com", [{ name: "积分余额", runsOutAt: day(4), runsOut: 100, remaining: 30 }]),
+  ]
+  const report = buildExpiryReport({ quotaRecords: qrs, order: ["cc", "dd"], now: NOW })
+  assert.deepEqual(report.accounts.map((a) => a.provider), ["cc", "dd", "aa", "bb"])
+  // order 覆盖置顶：pins 给了 aa，但 order 里没有 aa，aa 仍在后面按到期序
+  const withPins = buildExpiryReport({ quotaRecords: qrs, pins: ["aa"], order: ["cc"], now: NOW })
+  assert.deepEqual(withPins.accounts.map((a) => a.provider), ["cc", "aa", "bb", "dd"])
+})

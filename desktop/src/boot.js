@@ -5,12 +5,15 @@ window.__buildReport = async (force) => {
   const raw = await window.host(force === true);
   let pins = [];
   try { pins = (await window.hostPins()) || []; } catch {}
+  let order = [];
+  try { order = (await window.hostOrder()) || []; } catch {}
   const report = buildExpiryReport({
     quotaRecords: raw.quotaRecords || [],
     history: raw.history || {},
     accounts: raw.accounts || [],
     now: Date.now(),
     pins,
+    order,
   });
   report.source = raw.source || "file";
   report.sourceError = raw.sourceError || "";
@@ -20,6 +23,12 @@ window.__buildReport = async (force) => {
 window.__setPins = async (keys) => {
   try {
     await window.hostSetPins(Array.isArray(keys) ? keys : []);
+  } catch {}
+};
+// 供应商顺序：宿主写 LocalAppData\magpie-expiry\order.json。
+window.__setOrder = async (keys) => {
+  try {
+    await window.hostSetOrder(Array.isArray(keys) ? keys : []);
   } catch {}
 };
 // 行密度：宿主读写 LocalAppData\magpie-expiry\prefs.json。

@@ -361,6 +361,59 @@ func setPins(dataPath string, keys []string) (bool, error) {
 
 // ---- 界面偏好（单行/双行） ---------------------------------------------------
 
+// 供应商顺序：order.json 存完整的 provider id 列表（顺序编辑器保存）。
+func orderFile(dataPath string) string { return filepath.Join(dataPath, "order.json") }
+
+func getOrder(dataPath string) []string {
+	b, err := os.ReadFile(orderFile(dataPath))
+	if err != nil || !json.Valid(b) {
+		return []string{}
+	}
+	var order []string
+	if json.Unmarshal(b, &order) != nil || order == nil {
+		return []string{}
+	}
+	clean := []string{}
+	seen := map[string]bool{}
+	for _, p := range order {
+		p = strings.TrimSpace(p)
+		if p == "" || seen[p] {
+			continue
+		}
+		seen[p] = true
+		clean = append(clean, p)
+	}
+	return clean
+}
+
+func setOrder(dataPath string, keys []string) (bool, error) {
+	clean := []string{}
+	seen := map[string]bool{}
+	for _, k := range keys {
+		k = strings.TrimSpace(k)
+		if k == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		clean = append(clean, k)
+	}
+	if err := os.MkdirAll(dataPath, 0o755); err != nil {
+		return false, err
+	}
+	b, err := json.MarshalIndent(clean, "", "  ")
+	if err != nil {
+		return false, err
+	}
+	tmp := orderFile(dataPath) + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
+		return false, err
+	}
+	if err := os.Rename(tmp, orderFile(dataPath)); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // 桌面版的行密度存 LocalAppData\magpie-expiry\prefs.json，与置顶同目录。
 func prefsFile(dataPath string) string { return filepath.Join(dataPath, "prefs.json") }
 
@@ -526,6 +579,15 @@ func main() {
 		return
 	}
 	if err := w.Bind("hostSetPins", func(keys []string) (bool, error) { return setPins(dataPath, keys) }); err != nil {
+		alert("积分到期", "宿主绑定失败："+err.Error())
+		return
+	}
+	// 供应商顺序：hostOrder() 读，hostSetOrder(keys) 写。
+	if err := w.Bind("hostOrder", func() []string { return getOrder(dataPath) }); err != nil {
+		alert("积分到期", "宿主绑定失败："+err.Error())
+		return
+	}
+	if err := w.Bind("hostSetOrder", func(keys []string) (bool, error) { return setOrder(dataPath, keys) }); err != nil {
 		alert("积分到期", "宿主绑定失败："+err.Error())
 		return
 	}

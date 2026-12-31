@@ -6,9 +6,10 @@ if (theme === "dark" || theme === "light") document.documentElement.dataset.them
 
 const KEY = document.querySelector('meta[name="magpie-expiry-key"]')?.content || "";
 const expanded = new Set();
-const collapsedGroups = new Set();
 // 供应商下拉筛选：空串=全部；其余为 provider id。选中项随 prefs.json 持久化。
 let activeProvider = "";
+// 供应商顺序编辑器：null=关闭；打开时保存当时的账号列表快照。
+let orderEditor = null;
 
 const words = {
   en: {
@@ -53,6 +54,13 @@ const words = {
     resetsIn: (d) => `resets in ${d}`,
     resetDue: "resetting",
     balanceWindow: "Balance",
+    orderEdit: "Order",
+    orderTitle: "Provider order",
+    orderHint: "Drag to reorder. Applies to all views.",
+    orderSave: "Save",
+    orderCancel: "Cancel",
+    orderReset: "Reset",
+    orderSaved: "Order saved",
   },
   zh: {
     heading: "积分到期",
@@ -96,6 +104,13 @@ const words = {
     resetsIn: (d) => `${d}后重置`,
     resetDue: "待重置",
     balanceWindow: "余额",
+    orderEdit: "顺序",
+    orderTitle: "供应商顺序",
+    orderHint: "拖动排序，对所有视图生效。",
+    orderSave: "保存",
+    orderCancel: "取消",
+    orderReset: "恢复默认",
+    orderSaved: "顺序已保存",
   },
 };
 
@@ -104,6 +119,40 @@ const t = words[lang];
 const locale = lang === "zh" ? "zh-CN" : "en-US";
 
 const $ = (id) => document.getElementById(id);
+
+// 供应商色板：按 provider id 稳定取色（同一供应商永远同一颜色）。
+// 色值浅色/深色主题都用这一套（带透明度的写法在两种底色上都可读）。
+const PROVIDER_PALETTE = [
+  "#38bdf8", "#4ade80", "#a78bfa", "#fb923c", "#2dd4bf",
+  "#f472b6", "#facc15", "#60a5fa", "#f87171", "#34d399",
+  "#c084fc", "#fbbf24", "#22d3ee", "#e879f9", "#a3e635",
+];
+function providerColor(provider) {
+  const s = String(provider || "");
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return PROVIDER_PALETTE[h % PROVIDER_PALETTE.length];
+}
+const providerCssName = (p) => "pv-" + String(p || "x").replace(/[^a-z0-9_-]+/gi, (c) => c.charCodeAt(0).toString(36));
+// 动态供应商色注入：每个供应商一条 --pc / --pc-soft 规则，卡片色条和标签共用。
+let styledProviders = "";
+function ensureProviderStyles(providers) {
+  const sig = [...providers].sort().join("|");
+  if (sig === styledProviders) return;
+  styledProviders = sig;
+  let css = "";
+  for (const p of providers) {
+    const c = providerColor(p);
+    css += "." + providerCssName(p) + " { --pc:" + c + "; --pc-soft:" + c + "24; }\n";
+  }
+  let styleEl = document.getElementById("provider-colors");
+  if (!styleEl) {
+    styleEl = document.createElement("style");
+    styleEl.id = "provider-colors";
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = css;
+}
 
 function fmtAmount(n) {
   if (!Number.isFinite(n) || n <= 0) return t.none;
@@ -219,6 +268,7 @@ function labels() {
   $("heading").textContent = t.heading;
   $("refresh").textContent = t.refresh;
   $("provider-filter-label").textContent = t.providerLabel;
+  $("order-edit").textContent = t.orderEdit;
   $("to-top").title = t.backTop;
   $("to-top").setAttribute("aria-label", t.backTop);
   document.title = t.heading;
@@ -231,66 +281,137 @@ let report = null;
 // 每个文档生命周期只自愈一次，避免两次 401 就死循环。
 let reloading401 = false;
 
-// 本地重排：置顶供应商的账号提到最前（按置顶先后），其余保持原序；
-// 与 report.mjs 的 pins 排序同一规则，置顶切换后不重新拉数据就能看到新顺序。
-function applyPins(rep, pins) {
-  const idx = new Map((pins || []).map((p, i) => [String(p), i]));
-  const pinned = [];
-  const rest = [];
-  for (const a of rep.accounts || []) (idx.has(a.provider) ? pinned : rest).push(a);
-  pinned.sort((x, y) => idx.get(x.provider) - idx.get(y.provider));
-  rep.accounts = [...pinned, ...rest];
-  rep.pins = [...(pins || [])];
+// 本地应用供应商顺序：order 里的 provider 按给定顺序提前，其余保持原序跟在后面。
+// 与 report.mjs 的 order 排序同一规则，保存顺序后不重新拉数据就能看到新排列。
+function applyOrder(rep, order) {
+  const idx = new Map((order || []).map((p, i) => [String(p), i]));
+  if (!idx.size) return;
+  const ordered = [];
+  const trailing = [];
+  for (const a of rep.accounts || []) (idx.has(a.provider) ? ordered : trailing).push(a);
+  ordered.sort((x, y) => idx.get(x.provider) - idx.get(y.provider));
+  rep.accounts = [...ordered, ...trailing];
 }
 
-// 保存置顶：桌面版走宿主绑定，服务版走 /api/pins（带页面口令）。失败时保留本地顺序但下次加载会回来。
-async function savePinsToHost(keys) {
-  if (window.__setPins) return window.__setPins(keys);
-  const init = { method: "POST", headers: { "x-magpie-expiry-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ pins: keys }) };
+// 保存供应商顺序：桌面版走宿主绑定，服务版走 /api/order（带页面口令）。
+async function saveOrderToHost(keys) {
+  if (window.__setOrder) return window.__setOrder(keys);
+  const init = { method: "POST", headers: { "x-magpie-expiry-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ order: keys }) };
   let res;
   try {
-    res = await fetch("api/pins", init);
-    if (res.status === 404) res = await fetch("/api/pins", init);
+    res = await fetch("api/order", init);
+    if (res.status === 404) res = await fetch("/api/order", init);
   } catch {
-    res = await fetch("/api/pins", init);
+    res = await fetch("/api/order", init);
   }
   if (!res.ok) throw new Error("HTTP " + res.status);
 }
 
-async function togglePin(provider) {
-  const cur = (report && report.pins) || [];
-  const next = cur.includes(provider) ? cur.filter((p) => p !== provider) : [...cur, provider];
-  try {
-    await savePinsToHost(next);
-  } catch (e) {
-    $("stamp").textContent = t.failed(String(e.message || e));
-    return;
+// PIN_SVG 与 pinButton 已随分组行一起移除；置顶被供应商顺序编辑取代。
+
+// ---- 供应商顺序编辑器 -------------------------------------------------------
+// 打开时快照当前供应商顺序（从 report 的分组顺序取，即默认序或已存顺序），
+// 拖动只改快照；保存才写盘并应用到 report。
+function openOrderEditor() {
+  if (!report) return;
+  const seen = new Set();
+  const items = [];
+  for (const a of report.accounts || []) {
+    if (seen.has(a.provider)) continue;
+    seen.add(a.provider);
+    items.push({ provider: a.provider, name: a.providerName || a.provider });
   }
-  if (report) applyPins(report, next);
+  orderEditor = { items };
   render();
 }
 
-const PIN_SVG = 'M9 2.5 13.5 7l-2 .5-2.7 2.7c.2 1.2-.2 2.4-1.1 3.3L4.9 10.7 1.5 14l.7.7 3.3-3.4-2.8-2.8c.9-.9 2.1-1.3 3.3-1.1L8.4 4.7Z';
-function pinButton(provider, pinned) {
-  const svgNS = "http://www.w3.org/2000/svg";
-  const box = document.createElement("span");
-  box.className = "pin-btn" + (pinned ? " pinned" : "");
-  const svg = document.createElementNS(svgNS, "svg");
-  svg.setAttribute("viewBox", "0 0 14 14");
-  const path = document.createElementNS(svgNS, "path");
-  path.setAttribute("d", PIN_SVG);
-  path.setAttribute("fill", "none");
-  path.setAttribute("stroke", "currentColor");
-  path.setAttribute("stroke-width", "1.2");
-  path.setAttribute("stroke-linejoin", "round");
-  svg.appendChild(path);
-  box.appendChild(svg);
-  box.title = pinned ? t.unpin : t.pin;
-  box.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    togglePin(provider);
+function closeOrderEditor() {
+  orderEditor = null;
+  render();
+}
+
+function renderOrderEditor(host, items) {
+  host.innerHTML = "";
+  const head = el("div", "order-head");
+  head.appendChild(el("span", "order-title", t.orderTitle));
+  head.appendChild(el("span", "order-hint", t.orderHint));
+  const actions = el("div", "order-actions");
+  const reset = el("button", "order-btn", t.orderReset);
+  reset.type = "button";
+  reset.addEventListener("click", async () => {
+    try {
+      await saveOrderToHost([]);
+    } catch {}
+    orderEditor = null;
+    if (report) {
+      // 本地重排回到默认序：重拉一次报告最稳（服务器缓存键含 order rev）。
+      load(true);
+    }
+    render();
   });
-  return box;
+  const cancel = el("button", "order-btn", t.orderCancel);
+  cancel.type = "button";
+  cancel.addEventListener("click", closeOrderEditor);
+  const save = el("button", "order-btn primary", t.orderSave);
+  save.type = "button";
+  save.addEventListener("click", async () => {
+    const keys = items.map((it) => it.provider);
+    try {
+      await saveOrderToHost(keys);
+    } catch (e) {
+      $("stamp").textContent = t.failed(String(e.message || e));
+    }
+    orderEditor = null;
+    if (report) applyOrder(report, keys);
+    render();
+    $("stamp").textContent = t.orderSaved;
+  });
+  actions.appendChild(reset);
+  actions.appendChild(cancel);
+  actions.appendChild(save);
+  head.appendChild(actions);
+  host.appendChild(head);
+
+  const list = el("div", "order-list");
+  let dragIdx = -1;
+  items.forEach((it, i) => {
+    const row = el("div", "order-row");
+    row.draggable = true;
+    row.dataset.i = String(i);
+    const c = providerColor(it.provider);
+    row.style.setProperty("--pc", c);
+    row.appendChild(el("span", "order-grip", "⋮⋮"));
+    const chip = el("span", "pchip", it.name);
+    chip.style.setProperty("--pc", c);
+    row.appendChild(chip);
+    row.addEventListener("dragstart", (ev) => {
+      dragIdx = i;
+      row.classList.add("dragging");
+      ev.dataTransfer.effectAllowed = "move";
+      try { ev.dataTransfer.setData("text/plain", String(i)); } catch {}
+    });
+    row.addEventListener("dragend", () => {
+      dragIdx = -1;
+      row.classList.remove("dragging");
+      for (const n of list.children) n.classList.remove("over");
+    });
+    row.addEventListener("dragover", (ev) => {
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = "move";
+      if (dragIdx < 0 || dragIdx === i) return;
+      row.classList.add("over");
+    });
+    row.addEventListener("dragleave", () => row.classList.remove("over"));
+    row.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      if (dragIdx < 0 || dragIdx === i) return;
+      const [moved] = items.splice(dragIdx, 1);
+      items.splice(i, 0, moved);
+      renderOrderEditor(host, items);
+    });
+    list.appendChild(row);
+  });
+  host.appendChild(list);
 }
 
 // 供应商下拉筛选：全部 + 每个供应商。选中项持久化到 prefs.json。
@@ -331,40 +452,11 @@ $("provider-filter").addEventListener("change", (ev) => {
   render();
 });
 
-function renderGroupSummary(group, now) {
-  const sum = el("div", "group-summary");
-  const first = group.accounts.find((a) => a.soonest) || null;
-
-  const addStat = (label, value, muted) => {
-    const item = el("span", "gs-item");
-    item.appendChild(el("span", "gs-k", label));
-    item.appendChild(el("span", "gs-v" + (muted ? " muted" : ""), value));
-    sum.appendChild(item);
-  };
-
-  const todaySum = group.accounts.reduce(
-    (s, a) => s + (a.todayUsed && Number.isFinite(a.todayUsed.credits) ? a.todayUsed.credits : 0),
-    0,
-  );
-  addStat(t.gToday, todaySum > 0 ? fmtAmount(todaySum) : t.none, !(todaySum > 0));
-
-  // 总剩余：同单位才算合计，混单位（credits / tokens）就不硬加，留 —
-  const totals = group.accounts.map((a) => a.total).filter(Boolean);
-  const groupUnit = totals.length && totals.every((x) => x.unit === totals[0].unit) ? totals[0].unit : "";
-  addStat(
-    t.gTotal,
-    groupUnit ? Math.round(totals.reduce((s, x) => s + x.remaining, 0)).toLocaleString(locale) : t.none,
-    !groupUnit,
-  );
-
-  const hasLoss = first && first.soonest.runsOut != null;
-  addStat(t.runsout, hasLoss ? fmtAmount(first.soonest.runsOut) : t.none, !hasLoss);
-
-  if (first) {
-    sum.appendChild(el("span", "badge " + badgeClass(expiresMsOf(first.soonest, now)), fmtCountdown(expiresMsOf(first.soonest, now))));
-  }
-  return sum;
-}
+// 供应商顺序编辑：按钮只有多供应商时可见（和下拉筛选同一条件）。
+$("order-edit").addEventListener("click", () => {
+  if (orderEditor) closeOrderEditor();
+  else openOrderEditor();
+});
 
 function renderWindowDetail(acc) {
   const detail = el("div", "detail");
@@ -439,12 +531,14 @@ function renderRateWindows(acc, now) {
 }
 
 function renderCard(acc, now) {
-  const card = el("article", "card" + (acc.soonest ? "" : " muted-card"));
+  // 扁平卡片：供应商用左边缘色条 + 彩色小标签区分（不再有分组行）。
+  const card = el("article", "card " + providerCssName(acc.provider) + (acc.soonest ? "" : " muted-card"));
   if (expanded.has(acc.key)) card.classList.add("expanded");
 
   const ident = identityOf(acc);
   const head = el("div", "card-head");
   const name = el("div", "account");
+  name.appendChild(el("span", "pchip", acc.providerName || acc.provider));
   name.appendChild(el("span", "dot " + (acc.preferred ? "pref" : "ok")));
   name.appendChild(el("span", "nm", shortenId(ident.id)));
   head.appendChild(name);
@@ -536,7 +630,20 @@ function render(now = Date.now()) {
   empty.hidden = accounts.length > 0;
   if (!accounts.length) empty.textContent = t.empty;
 
-  // 按供应商分组：accounts 已按到期时间升序，组的先后即组内最早到期的先后。
+  // 扁平卡片 + 可选的顺序编辑器。编辑中不渲染卡片网格。
+  ensureProviderStyles(new Set(accounts.map((a) => a.provider)));
+
+  const editorHost = $("order-editor");
+  if (orderEditor) {
+    editorHost.hidden = false;
+    renderOrderEditor(editorHost, orderEditor.items);
+    host.hidden = true;
+    return;
+  }
+  editorHost.hidden = true;
+  host.hidden = false;
+
+  // 供应商分组只用于下拉筛选和顺序编辑器的初始顺序。
   const groups = [];
   const byProvider = new Map();
   for (const acc of accounts) {
@@ -551,40 +658,15 @@ function render(now = Date.now()) {
   }
 
   renderProviderFilter(groups);
+  $("order-edit").hidden = groups.length < 2;
 
-  for (const group of groups) {
-    if (activeProvider && group.provider !== activeProvider) continue;
-    const pinned = (report.pins || []).includes(group.provider);
-    const section = el("section", "group" + (pinned ? " pinned" : ""));
-    const collapsed = collapsedGroups.has(group.provider);
-
-    // 筛选到单一供应商时不再显示组头，直接铺卡片（和旧表格一致）。
-    if (!activeProvider) {
-      const header = el("div", "group-head");
-      const main = el("div", "group-head-main");
-      main.appendChild(el("span", "group-caret", collapsed ? "▸" : "▾"));
-      main.appendChild(el("span", "group-name", group.providerName || group.provider));
-      main.appendChild(pinButton(group.provider, pinned));
-      header.appendChild(main);
-      header.appendChild(renderGroupSummary(group, now));
-      header.addEventListener("click", () => {
-        if (collapsedGroups.has(group.provider)) collapsedGroups.delete(group.provider);
-        else collapsedGroups.add(group.provider);
-        render(now);
-      });
-      section.appendChild(header);
-    }
-
-    if (!activeProvider && collapsed) {
-      host.appendChild(section);
-      continue;
-    }
-
-    const cards = el("div", "cards");
-    for (const acc of group.accounts) cards.appendChild(renderCard(acc, now));
-    section.appendChild(cards);
-    host.appendChild(section);
+  // 扁平列表：卡片按当前排序整列铺开，供应商靠色条和标签区分。
+  const cards = el("div", "cards");
+  for (const acc of accounts) {
+    if (activeProvider && acc.provider !== activeProvider) continue;
+    cards.appendChild(renderCard(acc, now));
   }
+  host.appendChild(cards);
 
   const note = $("note");
   note.textContent = t.noteSource + (report.source === "file" ? t.noteFile : "");

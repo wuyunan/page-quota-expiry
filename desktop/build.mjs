@@ -23,6 +23,8 @@ const files = [
 for (const [src, dst] of files) {
   cpSync(join(pkg, src), join(assets, dst));
 }
+// 供应商品牌图标（内置 149 个 SVG/PNG，见 lib/server.mjs 同口径）
+cpSync(join(pkg, "ui", "icons"), join(assets, "icons"), { recursive: true });
 console.log("copied", files.length, "files into assets/");
 
 // 图标资源（src/rsrc_windows_amd64.syso）已被 go build 自动拾取。

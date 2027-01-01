@@ -1,6 +1,6 @@
 {
   "name": "@magpie-community/page-quota-expiry",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "每个账号最近一笔积分的到期时间、将损失多少、还剩多少，按到期时间升序。A page in Magpie's window listing each account's soonest credit expiry, how much it would lose and what remains, from local quota data only.",
   "type": "module",
   "main": "./index.mjs",

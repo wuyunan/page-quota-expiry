@@ -15,6 +15,7 @@ window.__buildReport = async (force) => {
     pins,
     order,
   });
+  report.icons = raw.icons || {};
   report.source = raw.source || "file";
   report.sourceError = raw.sourceError || "";
   return report;

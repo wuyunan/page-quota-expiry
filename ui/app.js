@@ -536,9 +536,27 @@ function renderCard(acc, now) {
   if (expanded.has(acc.key)) card.classList.add("expanded");
 
   const ident = identityOf(acc);
-  // 第一行：供应商彩色标签 + 倒计时 badge（账号不再挤在这一行）
+  // 第一行：供应商图标 + 名称 + 倒计时 badge（账号不在这一行）
   const head = el("div", "card-head");
-  head.appendChild(el("span", "pchip", acc.providerName || acc.provider));
+  const prow = el("span", "picon-row");
+  const pic = report.icons && report.icons[acc.provider];
+  if (pic && pic.src) {
+    if (pic.mask) {
+      const m = el("span", "picon mask");
+      m.style.setProperty("--ic", 'url("' + pic.src + '")');
+      prow.appendChild(m);
+    } else {
+      const box = el("span", "picon");
+      const img = document.createElement("img");
+      img.src = pic.src;
+      img.alt = "";
+      img.draggable = false;
+      box.appendChild(img);
+      prow.appendChild(box);
+    }
+  }
+  prow.appendChild(el("span", "pname", acc.providerName || acc.provider));
+  head.appendChild(prow);
 
   const ms = expiresMsOf(acc.soonest, now);
   const expiry = el("div", "card-expiry");

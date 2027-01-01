@@ -110,6 +110,23 @@ button:disabled { opacity: .55; cursor: default; }
   max-width: 96px; overflow: hidden; text-overflow: ellipsis;
 }
 
+/* 卡片头部：供应商品牌图标 + 彩色名称（不再用胶囊底色） */
+.picon-row { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.picon { width: 18px; height: 18px; flex: none; display: flex; align-items: center; justify-content: center; }
+.picon img { max-width: 16px; max-height: 16px; display: block; }
+.picon.mask {
+  background: var(--pc, var(--accent));
+  -webkit-mask-image: var(--ic); mask-image: var(--ic);
+  -webkit-mask-size: 14px 14px; mask-size: 14px 14px;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+}
+.pname {
+  font-size: 11px; font-weight: 600; line-height: 1.35;
+  color: var(--pc, var(--accent));
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .card-expiry { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; }
 
@@ -303,6 +320,11 @@ button:disabled { opacity: .55; cursor: default; }
   .m-value { font-size: 12px; }
   .metric.expiry .m-value { font-size: 10.5px; white-space: normal; }
   .pchip { font-size: 10px; padding: 2px 6px; max-width: 84px; }
+  .picon-row { gap: 5px; }
+  .picon { width: 16px; height: 16px; }
+  .picon img { max-width: 14px; max-height: 14px; }
+  .picon.mask { -webkit-mask-size: 12px 12px; mask-size: 12px 12px; }
+  .pname { font-size: 10.5px; }
 }
 
 /* 360px 的硬下限：组名旁的图钉先让出去，窗口拉宽就回来 */

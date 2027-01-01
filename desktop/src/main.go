@@ -6,7 +6,10 @@
 package main
 
 import (
-	_ "embed"
+	"crypto/sha256"
+	"embed"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -35,6 +38,8 @@ var (
 	reportJS string
 	//go:embed boot.js
 	bootJS string
+	//go:embed assets/icons
+	iconsFS embed.FS
 )
 
 // pageHTML 把样式与脚本内联进 index.html。报告逻辑、引导、页面脚本按顺序
@@ -151,6 +156,140 @@ func fileQuotas() []map[string]any {
 			"balance":  q["balance"],
 			"windows":  windows,
 		})
+	}
+	return out
+}
+
+// ---- 供应商图标（与服务版 lib/server.mjs 同口径） ----------------------------
+
+var pngIcons = map[string]bool{
+	"aigocode": true, "crush": true, "zcode": true, "alma": true, "hanako": true,
+	"cindy": true, "lody": true, "typesafe": true, "atomcode": true, "snow": true,
+	"mlx-serve": true, "gpustack": true, "mothx": true, "zoo-code": true,
+	"kimi-code-desktop": true, "catpaw": true, "openbot": true, "avibe": true,
+	"kun": true, "nowledge-mem": true, "orca": true, "pi-desktop": true,
+	"popagent": true, "hindsight": true, "copilot-app": true,
+}
+
+var iconMime = map[string]string{
+	".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon",
+	".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif",
+}
+
+func safeIconName(s string) bool {
+	if s == "" || strings.Contains(s, "..") {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func iconFileDataURL(file string) string {
+	ext := strings.ToLower(filepath.Ext(file))
+	mime := iconMime[ext]
+	if mime == "" {
+		return ""
+	}
+	b, err := os.ReadFile(file)
+	if err != nil || len(b) == 0 {
+		return ""
+	}
+	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(b)
+}
+
+func providerIconSpecs() map[string]string {
+	specs := map[string]string{}
+	set := func(id, icon string) {
+		if id != "" && icon != "" && icon != "generic" {
+			specs[id] = icon
+		}
+	}
+	if raw := readJSONFile(filepath.Join(configDir(), "quotas.json")); raw != nil {
+		var records map[string]map[string]any
+		if json.Unmarshal(raw, &records) == nil {
+			for _, rec := range records {
+				q, ok := rec["quota"].(map[string]any)
+				if !ok {
+					continue
+				}
+				id, _ := q["provider"].(string)
+				ic, _ := q["icon"].(string)
+				set(id, ic)
+			}
+		}
+	}
+	if raw := readJSONFile(filepath.Join(configDir(), "providers.json")); raw != nil {
+		var obj struct {
+			Providers []map[string]any `json:"providers"`
+		}
+		if json.Unmarshal(raw, &obj) == nil {
+			for _, x := range obj.Providers {
+				id, _ := x["id"].(string)
+				ic, _ := x["icon"].(string)
+				set(id, ic)
+			}
+		}
+	}
+	if raw := readJSONFile(filepath.Join(configDir(), "plugin-providers.json")); raw != nil {
+		cache := map[string]string{}
+		if craw := readJSONFile(filepath.Join(configDir(), "plugin-icons.json")); craw != nil {
+			_ = json.Unmarshal(craw, &cache)
+		}
+		var list []map[string]any
+		if json.Unmarshal(raw, &list) == nil {
+			for _, x := range list {
+				id, _ := x["id"].(string)
+				ic, _ := x["icon"].(string)
+				if id == "" || ic == "" {
+					continue
+				}
+				if strings.HasPrefix(ic, "http://") || strings.HasPrefix(ic, "https://") || strings.HasPrefix(ic, "data:") {
+					sum := sha256.Sum256([]byte(ic))
+					ic = cache[hex.EncodeToString(sum[:])[:32]]
+				}
+				set(id, ic)
+			}
+		}
+	}
+	return specs
+}
+
+func getIcons() map[string]any {
+	out := map[string]any{}
+	for id, spec := range providerIconSpecs() {
+		if strings.HasPrefix(spec, "file:") {
+			name := strings.TrimPrefix(spec, "file:")
+			if !safeIconName(name) {
+				continue
+			}
+			url := iconFileDataURL(filepath.Join(configDir(), "icons", name))
+			if url != "" {
+				out[id] = map[string]any{"src": url, "mask": false}
+			}
+			continue
+		}
+		if !safeIconName(spec) || !safeIconName(spec + ".svg") {
+			continue
+		}
+		ext := ".svg"
+		if pngIcons[spec] {
+			ext = ".png"
+		}
+		b, err := iconsFS.ReadFile("assets/icons/" + spec + ext)
+		if err != nil || len(b) == 0 {
+			continue
+		}
+		mime := iconMime[ext]
+		out[id] = map[string]any{
+			"src":  "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(b),
+			"mask": !(strings.HasSuffix(spec, "-color") || pngIcons[spec]),
+		}
 	}
 	return out
 }
@@ -287,10 +426,12 @@ func getData(force bool) (map[string]any, error) {
 	if len(accounts) == 0 {
 		accounts = fileAccounts()
 	}
+	icons := getIcons()
 	payload, err := json.Marshal(map[string]any{
 		"quotaRecords": quotas,
 		"history":      history,
 		"accounts":     accounts,
+		"icons":        icons,
 		"source":       source,
 		"sourceError":  sourceError,
 	})
